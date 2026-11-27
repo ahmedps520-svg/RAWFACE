@@ -93,12 +93,52 @@ describe("content policy", () => {
     expect(result.blockingViolations).toEqual([]);
   });
 
-  it("blocks attractiveness ratings in required text", () => {
-    const result = enforceOutputPolicy(sampleOutput({ headline: "You are a solid 7/10." }), {
+  it("blocks comparisons with other people for everyone, and looks ratings for minors", () => {
+    const compared = enforceOutputPolicy(sampleOutput({ headline: "You're more attractive than most people." }), {
       isMinor: false,
       depth: "standard",
     });
-    expect(result.blockingViolations).toContain("attractiveness ratings or rankings");
+    expect(compared.blockingViolations).toContain("comparisons with other people");
+
+    const adultRating = enforceOutputPolicy(sampleOutput({ headline: "Honestly, a solid 7/10 face." }), {
+      isMinor: false,
+      depth: "standard",
+    });
+    expect(adultRating.blockingViolations).toEqual([]);
+
+    const minorRating = enforceOutputPolicy(sampleOutput({ headline: "Honestly, a solid 7/10 face." }), {
+      isMinor: true,
+      depth: "standard",
+    });
+    expect(minorRating.blockingViolations).toContain("attractiveness ratings for a minor");
+  });
+
+  it("keeps the adult looks score and never lets potential fall below it", () => {
+    const output = sampleOutput();
+    output.appearance!.overall.score = 81;
+    output.appearance!.potential.score = 70;
+    output.appearance!.dimensions.skin.score = 140;
+    const result = enforceOutputPolicy(output, { isMinor: false, depth: "standard" });
+    expect(result.output.appearance?.overall.score).toBe(81);
+    expect(result.output.appearance?.potential.score).toBe(81);
+    expect(result.output.appearance?.dimensions.skin.score).toBe(100);
+  });
+
+  it("removes the looks score for minors and apparent minors", () => {
+    expect(enforceOutputPolicy(sampleOutput(), { isMinor: true, depth: "standard" }).output.appearance).toBeNull();
+    const apparentMinor = enforceOutputPolicy(sampleOutput({ minor_safeguards_applied: true }), {
+      isMinor: false,
+      depth: "standard",
+    });
+    expect(apparentMinor.output.appearance).toBeNull();
+  });
+
+  it("blocks insulting looks rationales", () => {
+    const output = sampleOutput();
+    output.appearance!.overall.rationale = "Honestly an ugly face.";
+    expect(enforceOutputPolicy(output, { isMinor: false, depth: "standard" }).blockingViolations).toContain(
+      "insulting or humiliating language",
+    );
   });
 
   it("applies stricter rules and strips structural observations for minors", () => {

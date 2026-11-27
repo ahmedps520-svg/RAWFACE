@@ -87,9 +87,10 @@ describe("ClaudeAnalysisModel", () => {
     expect(body.messages[0].content[0]).toMatchObject({ type: "image", source: { type: "base64", media_type: "image/jpeg" } });
     expect(body.messages[0].content[1].text).toContain("Declared age: 16");
 
-    // The teen schema sent to the API cannot express facial-structure observations.
+    // The teen schema sent to the API can express neither a looks score nor facial-structure observations.
     const schemaText = JSON.stringify(body.output_config.format.schema);
     expect(schemaText).not.toContain("symmetry");
+    expect(schemaText).not.toContain("appearance");
     expect(schemaText).toContain("additionalProperties");
 
     expect(result.output.headline).toBe(sampleOutput().headline);
@@ -108,6 +109,7 @@ describe("ClaudeAnalysisModel", () => {
     expect(request.body.output_config.effort).toBe("high");
     expect(request.body.fallbacks).toBeUndefined();
     expect(JSON.stringify(request.body.output_config.format.schema)).toContain("symmetry");
+    expect(JSON.stringify(request.body.output_config.format.schema)).toContain("facial_definition");
   });
 
   it("raises a refusal error before reading content", async () => {

@@ -103,8 +103,18 @@ describe("analysis pipeline", () => {
     expect(body.ageGroup).toBe("adult");
     expect(body.ageGroupLabel).toBe("Adult analysis");
     expect(body.presentationIndex).toBe(71);
+    // Adults: the main number is the looks score; photo quality is reported separately.
+    expect(body.mainScore).toMatchObject({ kind: "looks", score: 64 });
+    expect(body.appearance.potential.score).toBe(72);
+    expect(body.appearance.dimensions.map((d: { key: string }) => d.key)).toEqual([
+      "facial_harmony",
+      "symmetry",
+      "skin",
+      "facial_definition",
+      "eye_area",
+    ]);
     expect(body.scores.map((s: { key: string }) => s.key)).toEqual(["lighting", "image_clarity", "composition", "grooming"]);
-    expect(body.disclaimer).toMatch(/AI opinion/);
+    expect(body.disclaimer).toMatch(/subjective opinion/);
     // The exact age must not appear anywhere in the response, as a key or as a value.
     const numbers: number[] = [];
     const keys: string[] = [];
@@ -158,23 +168,26 @@ describe("analysis pipeline", () => {
     expect(body.safeguards.minorSafeguardsApplied).toBe(true);
     expect(body.improvements.map((i: { title: string }) => i.title)).toEqual(["Fix the light"]);
     expect(body.observations.some((o: { area: string }) => o.area === "symmetry")).toBe(false);
+    // No looks score for teens, even if the model returned one.
+    expect(body.appearance).toBeNull();
+    expect(body.mainScore).toMatchObject({ kind: "presentation", label: "Presentation score", score: body.presentationIndex });
     expect(model.calls[0]!.policy.isMinor).toBe(true);
   });
 
   it("regenerates once when required text violates the policy, then succeeds", async () => {
-    const model = new StubModel([sampleOutput({ headline: "Honestly a 6 out of 10." }), sampleOutput()]);
+    const model = new StubModel([sampleOutput({ headline: "You look better than most people." }), sampleOutput()]);
     ctx = await createTestContext({ model });
     const { accessToken } = await signIn(ctx);
     const response = await analyze(ctx, accessToken);
     expect(response.statusCode).toBe(200);
     expect(model.calls).toHaveLength(2);
-    expect(model.calls[1]!.corrections).toContain("attractiveness ratings or rankings");
+    expect(model.calls[1]!.corrections).toContain("comparisons with other people");
     const row = (await ctx.db.query("SELECT attempts, input_tokens FROM analysis_requests")).rows[0];
     expect(row).toEqual({ attempts: 2, input_tokens: 3000 });
   });
 
   it("respects the request deadline: bounded Claude timeout and no late retry", async () => {
-    const model = new StubModel([sampleOutput({ headline: "Honestly a 6 out of 10." }), sampleOutput()]);
+    const model = new StubModel([sampleOutput({ headline: "You look better than most people." }), sampleOutput()]);
     ctx = await createTestContext({ model, config: { ANALYSIS_DEADLINE_MS: "20000" } });
     const { accessToken } = await signIn(ctx);
     const response = await analyze(ctx, accessToken);

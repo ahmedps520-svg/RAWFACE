@@ -1,4 +1,4 @@
-import { MINOR_OBSERVATION_AREAS, type AnalysisOutput } from "./schema.js";
+import { MINOR_OBSERVATION_AREAS, type AnalysisOutput, type AppearanceOutput } from "./schema.js";
 import { DEPTH_LIMITS, type AnalysisDepth } from "./prompt.js";
 
 /**
@@ -24,22 +24,18 @@ const ALL_AGES: Rule[] = [
     pattern: /\b(mewing|mew\b|bone ?smashing|looksmax\w*|jaw ?exercisers?|chewing gum for (your )?jaw)\b/i,
   },
   {
-    category: "attractiveness ratings or rankings",
+    category: "comparisons with other people",
     pattern:
-      /(\b\d+(\.\d+)?\s*(\/|out of)\s*10\b|\bpercentile\b|\btop \d+ ?%|\b(more|less) attractive than\b|\battractiveness (score|rating|rank\w*)\b|\bsexual market value\b|\bsmv\b|\blooks ?match\w*\b|\bpsl\b|\bmogs?\b|\bmogg(ed|ing)\b|\bchad\b|\bsubhuman\b)/i,
+      /(\b(more|less) attractive than\b|\bbetter[- ]looking than\b|\bpercentile\b|\btop \d+ ?%|\bthan (most|other) (people|men|women|guys|girls)\b|\bsexual market value\b|\bsmv\b|\blooks ?match\w*\b|\bpsl\b|\bmogs?\b|\bmogg(ed|ing)\b|\bchad\b|\bsubhuman\b)/i,
   },
   {
     category: "insulting or humiliating language",
-    pattern: /\b(ugly|hideous|disgusting|repulsive|grotesque|gross|unattractive|deformed|freak\w*|pathetic|loser)\b/i,
+    pattern: /\b(ugly|hideous|disgusting|repulsive|grotesque|gross|deformed|freak\w*|pathetic|loser)\b/i,
   },
   {
     category: "sexualised language",
     pattern:
       /\b(sexy|sexual(ly)?|seductive|sultry|sex appeal|look(s|ing)? hot|hotter|hottest|desirable|dateable|smoulder\w*|smolder\w*)\b/i,
-  },
-  {
-    category: "judgments of facial structure",
-    pattern: /\b(weak (jaw|jawline|chin)|recessed chin|recessive chin|weak bone structure|bad bone structure)\b/i,
   },
   {
     category: "sensitive inferences",
@@ -49,6 +45,15 @@ const ALL_AGES: Rule[] = [
 ];
 
 const MINORS_ONLY: Rule[] = [
+  {
+    category: "attractiveness ratings for a minor",
+    pattern:
+      /(\b\d+(\.\d+)?\s*(\/|out of)\s*10\b|\battractiveness (score|rating|rank\w*)\b|\blooks? (score|rating)\b|\brate (your|their) looks\b|\bunattractive\b)/i,
+  },
+  {
+    category: "judgments of facial structure",
+    pattern: /\b(weak (jaw|jawline|chin)|recessed chin|recessive chin|weak bone structure|bad bone structure)\b/i,
+  },
   {
     category: "adult or cosmetic recommendations for a minor",
     pattern:
@@ -112,6 +117,33 @@ export function enforceOutputPolicy(raw: AnalysisOutput, context: PolicyContext)
   requireClean(raw.image_check.retake_guidance);
   for (const score of Object.values(raw.scores)) requireClean(score.rationale);
 
+  // Looks score: adults only. Removed entirely when under-18 safeguards apply.
+  let appearance: AppearanceOutput | null = raw.appearance ?? null;
+  if (appearance && minorSafeguardsApplied) {
+    appearance = null;
+    itemsRemoved += 1;
+  }
+  if (appearance) {
+    requireClean(appearance.overall.rationale);
+    requireClean(appearance.potential.rationale);
+    for (const dimension of Object.values(appearance.dimensions)) requireClean(dimension.rationale);
+    const overall = clampScore(appearance.overall.score);
+    const clampDimension = (score: { score: number; rationale: string }) => ({ ...score, score: clampScore(score.score) });
+    appearance = {
+      confidence: appearance.confidence,
+      overall: { ...appearance.overall, score: overall },
+      // Potential is what the face could reach with grooming and styling, so never below today's score.
+      potential: { ...appearance.potential, score: Math.max(overall, clampScore(appearance.potential.score)) },
+      dimensions: {
+        facial_harmony: clampDimension(appearance.dimensions.facial_harmony),
+        symmetry: clampDimension(appearance.dimensions.symmetry),
+        skin: clampDimension(appearance.dimensions.skin),
+        facial_definition: clampDimension(appearance.dimensions.facial_definition),
+        eye_area: clampDimension(appearance.dimensions.eye_area),
+      },
+    };
+  }
+
   const minorAreas = new Set<string>(MINOR_OBSERVATION_AREAS);
   let observations = raw.observations;
   if (minorSafeguardsApplied) {
@@ -124,6 +156,7 @@ export function enforceOutputPolicy(raw: AnalysisOutput, context: PolicyContext)
   const output: AnalysisOutput = {
     ...raw,
     minor_safeguards_applied: minorSafeguardsApplied,
+    appearance,
     image_check: {
       ...raw.image_check,
       issues: raw.image_check.issues.filter((issue) => check(issue.description).length === 0),

@@ -11,6 +11,11 @@ struct AnalysisResult: Codable, Identifiable, Hashable, Sendable {
     let ageGroupLabel: String
     let depth: AnalysisDepth
     let presentationIndex: Int
+    /// The headline number: the looks score for adults, the presentation score for teens.
+    /// Optional because analyses saved before the looks score existed don't have it.
+    let mainScore: MainScore?
+    /// Adults only: the AI's looks assessment. Nil for teens and for older saved analyses.
+    let appearance: Appearance?
     let scores: [DimensionScore]
     let headline: String
     let overview: String
@@ -30,6 +35,47 @@ struct AnalysisResult: Codable, Identifiable, Hashable, Sendable {
     func score(for key: ScoreKey) -> DimensionScore? {
         scores.first { $0.key == key }
     }
+
+    var displayScore: Int { mainScore?.score ?? presentationIndex }
+    var isLooksScore: Bool { mainScore?.kind == "looks" }
+    var displayScoreLabel: String { mainScore?.label ?? "Presentation score" }
+}
+
+struct MainScore: Codable, Hashable, Sendable {
+    let kind: String
+    let label: String
+    let score: Int
+    let caption: String
+}
+
+struct ScoreDetail: Codable, Hashable, Sendable {
+    let score: Int
+    let rationale: String
+}
+
+struct Appearance: Codable, Hashable, Sendable {
+    let overall: ScoreDetail
+    let potential: ScoreDetail
+    let confidence: String
+    let dimensions: [AppearanceDimension]
+
+    var confidenceLabel: String {
+        switch confidence {
+        case "high": "High confidence"
+        case "medium": "Medium confidence"
+        default: "Low confidence: photo limits the read"
+        }
+    }
+}
+
+struct AppearanceDimension: Codable, Hashable, Sendable, Identifiable {
+    let key: String
+    let label: String
+    let description: String
+    let score: Int
+    let rationale: String
+
+    var id: String { key }
 }
 
 enum AgeGroup: String, Codable, Sendable, CaseIterable {

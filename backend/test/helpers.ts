@@ -82,6 +82,18 @@ export function sampleOutput(overrides: Partial<AnalysisOutput> = {}): AnalysisO
       retake_guidance: "",
     },
     minor_safeguards_applied: false,
+    appearance: {
+      overall: { score: 64, rationale: "Balanced proportions and clear eyes; a soft jawline holds the score back." },
+      potential: { score: 72, rationale: "A sharper haircut and better skin care would add definition." },
+      confidence: "high",
+      dimensions: {
+        facial_harmony: { score: 66, rationale: "Features sit in good proportion to each other." },
+        symmetry: { score: 70, rationale: "Close left-right balance; slight head tilt." },
+        skin: { score: 58, rationale: "Some shine and uneven tone on the forehead." },
+        facial_definition: { score: 55, rationale: "The jawline is soft and the cheekbones read flat in this light." },
+        eye_area: { score: 68, rationale: "Clear eyes and tidy brows." },
+      },
+    },
     headline: "Strong grooming let down by flat overhead light.",
     overview: "Your hair and brows look deliberate. The light from above leaves your eyes in shadow.",
     overall_assessment: "In my opinion the fastest win is the lighting: face a window and the photo improves immediately.",

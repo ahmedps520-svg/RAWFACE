@@ -1,12 +1,19 @@
 {
   "id": "2c7e9b3a-1d44-4c1b-8f2e-7a9d0e5b4c22",
   "createdAt": "2026-11-27T10:15:30.123Z",
-  "promptVersion": "2026-11-27.1",
+  "promptVersion": "2026-11-27.2",
   "model": "claude-opus-5-5",
   "ageGroup": "teen",
   "ageGroupLabel": "Teen analysis",
   "depth": "standard",
   "presentationIndex": 71,
+  "mainScore": {
+    "kind": "presentation",
+    "label": "Presentation score",
+    "score": 71,
+    "caption": "Average of lighting, clarity, composition and grooming."
+  },
+  "appearance": null,
   "scores": [
     {
       "key": "lighting",
@@ -104,7 +111,7 @@
   ],
   "safeguards": {
     "minorSafeguardsApplied": true,
-    "itemsRemoved": 1
+    "itemsRemoved": 2
   },
   "disclaimer": "This is an AI opinion based on a single photo. Scores describe photo quality and visible presentation, not attractiveness, and are not objective measurements of you or your worth."
 }

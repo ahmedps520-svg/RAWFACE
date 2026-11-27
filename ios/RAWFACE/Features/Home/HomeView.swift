@@ -120,9 +120,9 @@ struct HomeView: View {
             SectionHeader("How it works")
             ProcessStep(number: "01", title: "Photo", detail: "Take or upload a clear, front-facing photo with even light and no filters.")
             Hairline()
-            ProcessStep(number: "02", title: "Analysis", detail: "Claude reviews lighting, clarity, composition, grooming, hairstyle and expression, tailored to your age group.")
+            ProcessStep(number: "02", title: "Analysis", detail: "Claude gives an honest looks score with a feature breakdown, plus grooming, hairstyle, expression and photo quality, tailored to your age group.")
             Hairline()
-            ProcessStep(number: "03", title: "Plan", detail: "Get scores for measurable dimensions, specific findings and a step-by-step improvement plan.")
+            ProcessStep(number: "03", title: "Plan", detail: "See your potential score, specific findings and a step-by-step plan to reach it.")
         }
     }
 
@@ -225,7 +225,7 @@ struct AnalysisRow: View {
                 .foregroundStyle(Theme.Palette.textTertiary)
             }
             Spacer(minLength: Theme.Spacing.s)
-            ScoreBadge(score: record.result.presentationIndex)
+            ScoreBadge(score: record.result.displayScore)
         }
         .padding(.vertical, Theme.Spacing.m)
         .contentShape(Rectangle())

@@ -5,9 +5,9 @@ import { z } from "zod";
  * prompt; the server maps them to the camelCase API contract in `present.ts`.
  *
  * Structured outputs do not support numeric bounds, so scores are clamped server-side.
- * Two variants exist: the under-18 schema cannot express observations about facial
- * structure (symmetry, facial proportions) at all, so that restriction does not depend
- * on the model following instructions.
+ * Two variants exist. Only the adult schema has `appearance` (the looks score). The under-18
+ * schema can express neither a looks score nor observations about facial structure, so those
+ * restrictions do not depend on the model following instructions.
  */
 
 export const IMAGE_ISSUE_TYPES = [
@@ -55,6 +55,8 @@ export const ACTION_TIMEFRAMES = ["today", "this_week", "this_month"] as const;
 export const PRIORITIES = ["high", "medium", "low"] as const;
 export const SCORE_KEYS = ["lighting", "image_clarity", "composition", "grooming"] as const;
 export type ScoreKey = (typeof SCORE_KEYS)[number];
+export const APPEARANCE_KEYS = ["facial_harmony", "symmetry", "skin", "facial_definition", "eye_area"] as const;
+export type AppearanceKey = (typeof APPEARANCE_KEYS)[number];
 
 const ImageIssue = z.object({
   type: z.enum(IMAGE_ISSUE_TYPES),
@@ -91,6 +93,19 @@ const HairstyleSuggestion = z.object({
   maintenance: z.enum(["low", "medium", "high"]),
 });
 
+const Appearance = z.object({
+  overall: Score,
+  potential: Score,
+  confidence: z.enum(["high", "medium", "low"]),
+  dimensions: z.object({
+    facial_harmony: Score,
+    symmetry: Score,
+    skin: Score,
+    facial_definition: Score,
+    eye_area: Score,
+  }),
+});
+
 function buildSchema<Areas extends readonly [string, ...string[]]>(areas: Areas) {
   return z.object({
     image_check: ImageCheck,
@@ -124,9 +139,12 @@ function buildSchema<Areas extends readonly [string, ...string[]]>(areas: Areas)
   });
 }
 
-export const AdultAnalysisSchema = buildSchema(ADULT_OBSERVATION_AREAS);
+export const AdultAnalysisSchema = buildSchema(ADULT_OBSERVATION_AREAS).extend({ appearance: Appearance });
 export const MinorAnalysisSchema = buildSchema(MINOR_OBSERVATION_AREAS);
 
-/** Common shape of both variants (the minor variant's area enum is a subset). */
-export type AnalysisOutput = z.infer<typeof AdultAnalysisSchema>;
+export type AppearanceOutput = z.infer<typeof Appearance>;
+/** Common shape of both variants: the minor variant has no appearance and a subset of areas. */
+export type AnalysisOutput = Omit<z.infer<typeof AdultAnalysisSchema>, "appearance"> & {
+  appearance?: AppearanceOutput | null;
+};
 export type ImageIssueType = (typeof IMAGE_ISSUE_TYPES)[number];

@@ -1,6 +1,6 @@
 import type { AgePolicy } from "./age.js";
 import type { AnalysisDepth } from "./prompt.js";
-import { SCORE_KEYS, type AnalysisOutput, type ScoreKey } from "./schema.js";
+import { APPEARANCE_KEYS, SCORE_KEYS, type AnalysisOutput, type AppearanceKey, type ScoreKey } from "./schema.js";
 
 const SCORE_LABELS: Record<ScoreKey, string> = {
   lighting: "Lighting",
@@ -28,8 +28,19 @@ const OBSERVATION_LABELS: Record<string, string> = {
   angle_and_posture: "Angle and posture",
 };
 
+const APPEARANCE_LABELS: Record<AppearanceKey, { label: string; description: string }> = {
+  facial_harmony: { label: "Facial harmony", description: "How the proportions and features balance together." },
+  symmetry: { label: "Symmetry", description: "Left-right balance of the face as it appears here." },
+  skin: { label: "Skin", description: "Visible clarity, texture and evenness." },
+  facial_definition: { label: "Definition", description: "Jawline, cheekbones and overall structure." },
+  eye_area: { label: "Eye area", description: "Eyes, brows and the area around them." },
+};
+
 export const ANALYSIS_DISCLAIMER =
   "This is an AI opinion based on a single photo. Scores describe photo quality and visible presentation, not attractiveness, and are not objective measurements of you or your worth.";
+
+export const LOOKS_DISCLAIMER =
+  "Your looks score is an AI's subjective opinion of one photo, not an objective measurement and not a judgement of your worth. Photo quality is scored separately and does not change it.";
 
 /** Public API shape returned to the iOS app. Never includes the user's exact age. */
 export interface AnalysisResponse {
@@ -41,6 +52,15 @@ export interface AnalysisResponse {
   ageGroupLabel: string;
   depth: AnalysisDepth;
   presentationIndex: number;
+  /** The number shown largest: the looks score for adults, the presentation score for teens. */
+  mainScore: { kind: "looks" | "presentation"; label: string; score: number; caption: string };
+  /** Adults only (null for under-18 analyses). */
+  appearance: {
+    overall: { score: number; rationale: string };
+    potential: { score: number; rationale: string };
+    confidence: "high" | "medium" | "low";
+    dimensions: { key: AppearanceKey; label: string; description: string; score: number; rationale: string }[];
+  } | null;
   scores: { key: ScoreKey; label: string; description: string; score: number; rationale: string }[];
   headline: string;
   overview: string;
@@ -85,6 +105,8 @@ export function presentAnalysis(args: {
   itemsRemoved: number;
 }): AnalysisResponse {
   const { output } = args;
+  const index = presentationIndex(output);
+  const appearance = output.appearance ?? null;
   return {
     id: args.id,
     createdAt: args.createdAt.toISOString(),
@@ -93,7 +115,33 @@ export function presentAnalysis(args: {
     ageGroup: args.policy.group,
     ageGroupLabel: args.policy.label,
     depth: args.depth,
-    presentationIndex: presentationIndex(output),
+    presentationIndex: index,
+    mainScore: appearance
+      ? {
+          kind: "looks",
+          label: "Looks score",
+          score: appearance.overall.score,
+          caption: "AI opinion of your facial attractiveness. Photo quality is scored separately.",
+        }
+      : {
+          kind: "presentation",
+          label: "Presentation score",
+          score: index,
+          caption: "Average of lighting, clarity, composition and grooming.",
+        },
+    appearance: appearance
+      ? {
+          overall: { ...appearance.overall },
+          potential: { ...appearance.potential },
+          confidence: appearance.confidence,
+          dimensions: APPEARANCE_KEYS.map((key) => ({
+            key,
+            ...APPEARANCE_LABELS[key],
+            score: appearance.dimensions[key].score,
+            rationale: appearance.dimensions[key].rationale,
+          })),
+        }
+      : null,
     scores: SCORE_KEYS.map((key) => ({
       key,
       label: SCORE_LABELS[key],
@@ -131,6 +179,6 @@ export function presentAnalysis(args: {
     photography: output.photography,
     actionPlan: output.action_plan,
     safeguards: { minorSafeguardsApplied: output.minor_safeguards_applied, itemsRemoved: args.itemsRemoved },
-    disclaimer: ANALYSIS_DISCLAIMER,
+    disclaimer: appearance ? LOOKS_DISCLAIMER : ANALYSIS_DISCLAIMER,
   };
 }

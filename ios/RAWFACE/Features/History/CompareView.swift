@@ -16,7 +16,7 @@ struct CompareView: View {
 
         var title: String {
             switch self {
-            case .index: "Index"
+            case .index: "Score"
             case .lighting: "Lighting"
             case .imageClarity: "Clarity"
             case .composition: "Composition"
@@ -26,7 +26,7 @@ struct CompareView: View {
 
         func value(in result: AnalysisResult) -> Int? {
             switch self {
-            case .index: result.presentationIndex
+            case .index: result.displayScore
             case .lighting: result.score(for: .lighting)?.score
             case .imageClarity: result.score(for: .imageClarity)?.score
             case .composition: result.score(for: .composition)?.score
@@ -58,7 +58,7 @@ struct CompareView: View {
 
                 Panel {
                     MicroLabel("How to read this")
-                    Text("Scores are AI estimates of photo quality and visible presentation. A change between sessions reflects differences in lighting, framing, grooming and styling between photos. It does not mean your facial structure or attractiveness has changed.")
+                    Text("Scores are AI opinions of one photo at a time. Changes between sessions mostly reflect differences in lighting, framing, angle, grooming and styling, not a change in your facial structure.")
                         .font(Theme.Typography.footnote)
                         .foregroundStyle(Theme.Palette.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)

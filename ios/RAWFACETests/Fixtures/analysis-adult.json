@@ -1,12 +1,66 @@
 {
   "id": "8d0f6c1e-6a52-4f87-9a0e-2b1f3f6f9a11",
   "createdAt": "2026-11-27T10:15:30.123Z",
-  "promptVersion": "2026-11-27.1",
+  "promptVersion": "2026-11-27.2",
   "model": "claude-opus-5-5",
   "ageGroup": "adult",
   "ageGroupLabel": "Adult analysis",
   "depth": "standard",
   "presentationIndex": 71,
+  "mainScore": {
+    "kind": "looks",
+    "label": "Looks score",
+    "score": 64,
+    "caption": "AI opinion of your facial attractiveness. Photo quality is scored separately."
+  },
+  "appearance": {
+    "overall": {
+      "score": 64,
+      "rationale": "Balanced proportions and clear eyes; a soft jawline holds the score back."
+    },
+    "potential": {
+      "score": 72,
+      "rationale": "A sharper haircut and better skin care would add definition."
+    },
+    "confidence": "high",
+    "dimensions": [
+      {
+        "key": "facial_harmony",
+        "label": "Facial harmony",
+        "description": "How the proportions and features balance together.",
+        "score": 66,
+        "rationale": "Features sit in good proportion to each other."
+      },
+      {
+        "key": "symmetry",
+        "label": "Symmetry",
+        "description": "Left-right balance of the face as it appears here.",
+        "score": 70,
+        "rationale": "Close left-right balance; slight head tilt."
+      },
+      {
+        "key": "skin",
+        "label": "Skin",
+        "description": "Visible clarity, texture and evenness.",
+        "score": 58,
+        "rationale": "Some shine and uneven tone on the forehead."
+      },
+      {
+        "key": "facial_definition",
+        "label": "Definition",
+        "description": "Jawline, cheekbones and overall structure.",
+        "score": 55,
+        "rationale": "The jawline is soft and the cheekbones read flat in this light."
+      },
+      {
+        "key": "eye_area",
+        "label": "Eye area",
+        "description": "Eyes, brows and the area around them.",
+        "score": 68,
+        "rationale": "Clear eyes and tidy brows."
+      }
+    ]
+  },
   "scores": [
     {
       "key": "lighting",
@@ -112,5 +166,5 @@
     "minorSafeguardsApplied": false,
     "itemsRemoved": 0
   },
-  "disclaimer": "This is an AI opinion based on a single photo. Scores describe photo quality and visible presentation, not attractiveness, and are not objective measurements of you or your worth."
+  "disclaimer": "Your looks score is an AI's subjective opinion of one photo, not an objective measurement and not a judgement of your worth. Photo quality is scored separately and does not change it."
 }

@@ -14,7 +14,7 @@ struct OnboardingView: View {
         OnboardingPage(
             index: "02",
             title: "Detailed facial appearance analysis.",
-            body: "Lighting, composition, grooming, hairstyle and expression, broken down into clear scores, findings and an action plan.",
+            body: "An honest AI looks score with a feature-by-feature breakdown, plus grooming, hairstyle, expression and photo quality, with an action plan to reach your potential.",
             graphic: .grid
         ),
         OnboardingPage(

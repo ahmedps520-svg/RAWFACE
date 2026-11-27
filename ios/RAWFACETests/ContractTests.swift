@@ -16,6 +16,11 @@ struct ContractTests {
         #expect(result.depth == .standard)
         #expect(result.scores.map(\.key) == [.lighting, .imageClarity, .composition, .grooming])
         #expect(result.presentationIndex == 71)
+        // Adults: the headline number is the AI looks score, separate from photo quality.
+        #expect(result.isLooksScore)
+        #expect(result.displayScore == 64)
+        #expect(result.appearance?.potential.score == 72)
+        #expect(result.appearance?.dimensions.map(\.key) == ["facial_harmony", "symmetry", "skin", "facial_definition", "eye_area"])
         #expect(result.improvements.first?.priority == .high)
         #expect(result.actionPlan.first?.timeframe == .today)
         #expect(result.safeguards.minorSafeguardsApplied == false)
@@ -30,6 +35,10 @@ struct ContractTests {
         #expect(result.ageGroupLabel == "Teen analysis")
         #expect(result.safeguards.minorSafeguardsApplied)
         #expect(!result.observations.contains { $0.area == "symmetry" })
+        // Teens never get a looks score.
+        #expect(result.appearance == nil)
+        #expect(!result.isLooksScore)
+        #expect(result.displayScore == result.presentationIndex)
     }
 
     @Test func roundTripsThroughLocalStorageEncoding() throws {
@@ -44,6 +53,15 @@ struct ContractTests {
         #expect(envelope.error.code == "image_rejected")
         #expect(envelope.error.details?.issues?.first?.type == "multiple_people")
         #expect(envelope.error.details?.retakeGuidance == "Use a photo with only you in it.")
+    }
+
+    @Test func decodesAnalysesSavedBeforeTheLooksScore() throws {
+        var json = try #require(try JSONSerialization.jsonObject(with: fixture("analysis-adult")) as? [String: Any])
+        json.removeValue(forKey: "mainScore")
+        json.removeValue(forKey: "appearance")
+        let result = try JSONCoding.makeDecoder().decode(AnalysisResult.self, from: JSONSerialization.data(withJSONObject: json))
+        #expect(result.displayScore == result.presentationIndex)
+        #expect(result.appearance == nil)
     }
 
     @Test func toleratesUnknownEnumValues() throws {

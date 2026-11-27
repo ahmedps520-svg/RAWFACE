@@ -18,12 +18,37 @@ struct ResultsView: View {
 
     private var isSaved: Bool { recordID.flatMap { history.record(id: $0) } != nil }
 
+    /// Sections in display order; headers are numbered by position among the visible ones.
+    private enum ResultSection: CaseIterable {
+        case looks, scores, opinion, strengths, improvements, observations, hairstyle, grooming, skincare, photography, actionPlan
+    }
+
+    private func isVisible(_ section: ResultSection) -> Bool {
+        switch section {
+        case .looks: result.appearance != nil
+        case .scores, .opinion, .hairstyle: true
+        case .strengths: !result.strengths.isEmpty
+        case .improvements: !result.improvements.isEmpty
+        case .observations: !result.observations.isEmpty
+        case .grooming: !result.grooming.isEmpty
+        case .skincare: !result.skincare.isEmpty
+        case .photography: !result.photography.isEmpty
+        case .actionPlan: !result.actionPlan.isEmpty
+        }
+    }
+
+    private func number(_ section: ResultSection) -> String {
+        let visible = ResultSection.allCases.filter { isVisible($0) }
+        return String(format: "%02d", (visible.firstIndex(of: section) ?? 0) + 1)
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
                 header
                 hero
                 if let saveError { ErrorPanel(title: "Not saved", message: saveError) }
+                if let appearance = result.appearance { looksSection(appearance) }
                 scoresSection
                 if result.imageCheck.hasCaveats { caveatsSection }
                 opinionSection
@@ -87,7 +112,7 @@ struct ResultsView: View {
     private var hero: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.l) {
             HStack(alignment: .center, spacing: Theme.Spacing.l) {
-                ScoreRing(score: result.presentationIndex, size: photo == nil ? 168 : 150, caption: "Index")
+                ScoreRing(score: result.displayScore, size: photo == nil ? 168 : 150, caption: result.isLooksScore ? "Looks" : "Index")
                 if let photo {
                     Image(uiImage: photo)
                         .resizable()
@@ -97,11 +122,23 @@ struct ResultsView: View {
                         .accessibilityLabel("Analysed photo")
                 } else {
                     VStack(alignment: .leading, spacing: Theme.Spacing.s) {
-                        MicroLabel("Presentation index")
-                        Text("Average of lighting, clarity, composition and grooming.")
-                            .font(Theme.Typography.footnote)
-                            .foregroundStyle(Theme.Palette.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
+                        MicroLabel(result.displayScoreLabel)
+                        if let appearance = result.appearance {
+                            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                Text("\(appearance.potential.score)")
+                                    .font(Theme.Typography.score(28))
+                                    .foregroundStyle(Theme.scoreColor(appearance.potential.score))
+                                MicroLabel("Potential")
+                            }
+                            Text(appearance.confidenceLabel)
+                                .font(Theme.Typography.footnote)
+                                .foregroundStyle(Theme.Palette.textTertiary)
+                        } else {
+                            Text(result.mainScore?.caption ?? "Average of lighting, clarity, composition and grooming.")
+                                .font(Theme.Typography.footnote)
+                                .foregroundStyle(Theme.Palette.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                 }
             }
@@ -130,9 +167,49 @@ struct ResultsView: View {
         }
     }
 
+    private func looksSection(_ appearance: Appearance) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.m) {
+            SectionHeader("Looks breakdown", index: number(.looks), trailing: "AI opinion")
+            Panel(padding: Theme.Spacing.l) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Looks score").font(Theme.Typography.headline)
+                    Spacer()
+                    Text("\(appearance.overall.score)")
+                        .font(Theme.Typography.score(34))
+                        .foregroundStyle(Theme.scoreColor(appearance.overall.score))
+                }
+                Text(appearance.overall.rationale)
+                    .font(Theme.Typography.callout)
+                    .foregroundStyle(Theme.Palette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Hairline().padding(.vertical, Theme.Spacing.xs)
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Potential").font(Theme.Typography.headline)
+                    Spacer()
+                    Text("\(appearance.potential.score)")
+                        .font(Theme.Typography.score(34))
+                        .foregroundStyle(Theme.scoreColor(appearance.potential.score))
+                }
+                Text(appearance.potential.rationale)
+                    .font(Theme.Typography.callout)
+                    .foregroundStyle(Theme.Palette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            VStack(spacing: Theme.Spacing.l) {
+                ForEach(Array(appearance.dimensions.enumerated()), id: \.element.id) { offset, item in
+                    ScoreBar(label: item.label, score: item.score, detail: item.rationale, delay: Double(offset) * 0.08)
+                }
+            }
+            Text("\(appearance.confidenceLabel). An AI's subjective opinion of one photo, not an objective measurement. Potential assumes grooming, hair, skin-care and styling changes only.")
+                .font(Theme.Typography.footnote)
+                .foregroundStyle(Theme.Palette.textTertiary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
     private var scoresSection: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-            SectionHeader("Presentation scores", index: "01", trailing: "0–100")
+            SectionHeader(result.appearance == nil ? "Presentation scores" : "Photo & grooming", index: number(.scores), trailing: "0–100")
             ScoreChart(scores: result.scores)
                 .frame(height: 150)
             VStack(spacing: Theme.Spacing.l) {
@@ -140,7 +217,9 @@ struct ResultsView: View {
                     ScoreBar(label: item.label, score: item.score, detail: item.rationale, delay: Double(offset) * 0.08)
                 }
             }
-            Text("Scores measure the photo and visible grooming only. They are AI estimates, not measurements of your face or attractiveness.")
+            Text(result.appearance == nil
+                ? "Scores measure the photo and visible grooming only. They are AI estimates, not measurements of your face or attractiveness."
+                : "These describe the photo and your grooming. They don't change your looks score.")
                 .font(Theme.Typography.footnote)
                 .foregroundStyle(Theme.Palette.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -163,7 +242,7 @@ struct ResultsView: View {
 
     private var opinionSection: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-            SectionHeader("Overall assessment", index: "02", trailing: "AI opinion")
+            SectionHeader("Overall assessment", index: number(.opinion), trailing: "AI opinion")
             Panel(padding: Theme.Spacing.l) {
                 Text(result.overallAssessment)
                     .font(Theme.Typography.body)
@@ -175,7 +254,7 @@ struct ResultsView: View {
 
     private var strengthsSection: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-            SectionHeader("Strengths", index: "03")
+            SectionHeader("Strengths", index: number(.strengths))
             ForEach(result.strengths, id: \.self) { item in
                 FindingRow(title: item.title, detail: item.detail, marker: Theme.Palette.textPrimary)
             }
@@ -184,7 +263,7 @@ struct ResultsView: View {
 
     private var improvementsSection: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-            SectionHeader("What to improve", index: "04", trailing: "By impact")
+            SectionHeader("What to improve", index: number(.improvements), trailing: "By impact")
             ForEach(result.improvements, id: \.self) { item in
                 FindingRow(
                     title: item.title,
@@ -198,7 +277,7 @@ struct ResultsView: View {
 
     private var observationsSection: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-            SectionHeader("Visual observations", index: "05", trailing: "AI opinion")
+            SectionHeader("Visual observations", index: number(.observations), trailing: "AI opinion")
             ForEach(result.observations, id: \.self) { item in
                 Panel {
                     MicroLabel(item.label)
@@ -224,7 +303,7 @@ struct ResultsView: View {
 
     private var hairstyleSection: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-            SectionHeader("Hairstyle", index: "06")
+            SectionHeader("Hairstyle", index: number(.hairstyle))
             Text(result.hairstyle.currentAssessment)
                 .font(Theme.Typography.body)
                 .foregroundStyle(Theme.Palette.textSecondary)
@@ -256,7 +335,7 @@ struct ResultsView: View {
 
     private var groomingSection: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-            SectionHeader("Grooming", index: "07")
+            SectionHeader("Grooming", index: number(.grooming))
             ForEach(result.grooming, id: \.self) { item in
                 FindingRow(title: item.area, detail: item.recommendation)
             }
@@ -265,7 +344,7 @@ struct ResultsView: View {
 
     private var skincareSection: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-            SectionHeader("Skincare basics", index: "08")
+            SectionHeader("Skincare basics", index: number(.skincare))
             ForEach(result.skincare, id: \.self) { item in
                 FindingRow(title: item.recommendation, detail: item.why)
             }
@@ -277,7 +356,7 @@ struct ResultsView: View {
 
     private var photographySection: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-            SectionHeader("Photography", index: "09")
+            SectionHeader("Photography", index: number(.photography))
             ForEach(result.photography, id: \.self) { item in
                 FindingRow(title: item.tip, detail: item.why)
             }
@@ -286,7 +365,7 @@ struct ResultsView: View {
 
     private var actionPlanSection: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-            SectionHeader("Action plan", index: "10")
+            SectionHeader("Action plan", index: number(.actionPlan))
             ForEach(Timeframe.allCases, id: \.self) { timeframe in
                 let steps = result.actionPlan.filter { $0.timeframe == timeframe }
                 if !steps.isEmpty {
