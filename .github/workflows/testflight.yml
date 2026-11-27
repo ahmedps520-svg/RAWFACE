@@ -55,9 +55,50 @@ jobs:
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
+          # Trim stray spaces/newlines from the IDs (common when pasting), keeping them masked in logs.
+          KEY_ID="$(printf '%s' "$ASC_KEY_ID" | tr -d '[:space:]')"
+          ISSUER_ID="$(printf '%s' "$ASC_ISSUER_ID" | tr -d '[:space:]' | tr 'A-F' 'a-f')"
+          echo "::add-mask::$KEY_ID"
+          echo "::add-mask::$ISSUER_ID"
+          bad=0
+          if ! [[ "$KEY_ID" =~ ^[A-Z0-9]{10}$ ]]; then
+            echo "::error::ASC_KEY_ID should be the 10-character Key ID shown next to the key in App Store Connect (letters and digits)."; bad=1
+          fi
+          if ! [[ "$ISSUER_ID" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then
+            echo "::error::ASC_ISSUER_ID should be the Issuer ID shown above the keys list (a long code with dashes)."; bad=1
+          fi
           mkdir -p "$RUNNER_TEMP/keys"
-          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
-          echo "ASC_KEY_PATH=$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8" >> "$GITHUB_ENV"
+          KEY_FILE="$RUNNER_TEMP/keys/AuthKey_$KEY_ID.p8"
+          # Rebuild a clean PEM from whatever was pasted: Windows line endings, everything on one line,
+          # missing BEGIN/END lines, or the whole .p8 file base64-encoded.
+          python3 - "$KEY_FILE" <<'PY'
+          import base64, os, re, sys
+          raw = os.environ["ASC_KEY_P8"].replace("\r", "").strip().strip('"').strip("'")
+          if "BEGIN" not in raw:
+              try:
+                  decoded = base64.b64decode(re.sub(r"\s+", "", raw), validate=True).decode("utf-8")
+                  if "BEGIN" in decoded:
+                      raw = decoded.replace("\r", "").strip()
+              except Exception:
+                  pass
+          match = re.search(r"-----BEGIN ([A-Z ]+)-----(.*?)-----END \1-----", raw, re.S)
+          label, body = (match.group(1), match.group(2)) if match else ("PRIVATE KEY", raw)
+          body = re.sub(r"[^A-Za-z0-9+/=]", "", body)
+          lines = "\n".join(body[i:i + 64] for i in range(0, len(body), 64))
+          with open(sys.argv[1], "w") as handle:
+              handle.write(f"-----BEGIN {label}-----\n{lines}\n-----END {label}-----\n")
+          PY
+          if ! openssl pkey -in "$KEY_FILE" -noout >/dev/null 2>&1; then
+            echo "::error::ASC_KEY_P8 is not a valid App Store Connect private key. Open the downloaded AuthKey_XXXXXXXXXX.p8 file in Notepad, select everything (Ctrl+A), copy, and paste it as the ASC_KEY_P8 secret, including the -----BEGIN PRIVATE KEY----- and -----END PRIVATE KEY----- lines."
+            bad=1
+          fi
+          [ "$bad" = 0 ] || exit 1
+          echo "App Store Connect key looks valid."
+          {
+            echo "ASC_KEY_PATH=$KEY_FILE"
+            echo "ASC_KEY_ID=$KEY_ID"
+            echo "ASC_ISSUER_ID=$ISSUER_ID"
+          } >> "$GITHUB_ENV"
 
       - name: Configure build
         run: |
