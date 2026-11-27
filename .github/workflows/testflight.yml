@@ -7,7 +7,7 @@
 #   ASC_KEY_P8      Full contents of the downloaded AuthKey_XXXXXXXXXX.p8 file
 # Repository variables (same page → Variables):
 #   APPLE_TEAM_ID          10-character Team ID (developer.apple.com → Membership)
-#   APPLE_BUNDLE_ID        e.g. com.yourname.rawface (must match the App Store Connect app)
+#   APPLE_BUNDLE_ID        optional: overrides RAWFACE_BUNDLE_ID in ios/Config/Shared.xcconfig (com.ahmed.rawface)
 #   RAWFACE_API_BASE_URL   optional: overrides the backend in ios/Config/Release.xcconfig (ForgeBase by default)
 #   RAWFACE_SUPPORT_EMAIL  optional: support address shown in the app
 name: TestFlight
@@ -36,7 +36,7 @@ jobs:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
           missing=0
-          for name in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 TEAM_ID BUNDLE_ID; do
+          for name in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 TEAM_ID; do
             if [ -z "${!name}" ]; then echo "::error::$name is not set (see the comment at the top of testflight.yml)"; missing=1; fi
           done
           case "$API_BASE_URL" in
@@ -61,11 +61,13 @@ jobs:
       - name: Configure build
         run: |
           cat > ios/Config/Local.xcconfig <<EOF
-          RAWFACE_BUNDLE_ID = $BUNDLE_ID
           RAWFACE_DEVELOPMENT_TEAM = $TEAM_ID
           RAWFACE_SUPPORT_EMAIL = ${SUPPORT_EMAIL:-support@example.com}
           CURRENT_PROJECT_VERSION = ${{ github.run_number }}
           EOF
+          if [ -n "$BUNDLE_ID" ]; then
+            echo "RAWFACE_BUNDLE_ID = $BUNDLE_ID" >> ios/Config/Local.xcconfig
+          fi
           if [ -n "$API_BASE_URL" ]; then
             HOST_AND_PATH="${API_BASE_URL#https://}"
             echo "RAWFACE_API_BASE_URL[config=Release] = https:/\$()/${HOST_AND_PATH%/}" >> ios/Config/Local.xcconfig

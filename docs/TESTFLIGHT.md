@@ -95,7 +95,7 @@ App Store Connect API key, so you never need a certificate on your own computer.
    - `ASC_KEY_P8`: open the `.p8` file in a text editor (Notepad works) and paste its entire contents
 3. **Add GitHub variables** (same page → *Variables*):
    - `APPLE_TEAM_ID`: your 10-character Team ID (developer.apple.com → Account → Membership)
-   - `APPLE_BUNDLE_ID`: the bundle ID from step 1, e.g. `com.yourname.rawface`
+   - `APPLE_BUNDLE_ID` (optional): only if you change the bundle ID from `com.ahmed.rawface`
    - `RAWFACE_API_BASE_URL` (optional): only if the backend moves away from ForgeBase
    - `RAWFACE_SUPPORT_EMAIL` (optional): your support email
 4. **Run it:** repository → Actions → **TestFlight** → *Run workflow*. It takes about 10–15 minutes.

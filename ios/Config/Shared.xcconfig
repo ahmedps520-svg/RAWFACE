@@ -2,11 +2,11 @@
 // Set your bundle identifier and Apple Developer team here, or (recommended) create
 // ios/Config/Local.xcconfig, which is git-ignored and overrides these values:
 //
-//   RAWFACE_BUNDLE_ID = com.yourcompany.rawface
+//   RAWFACE_BUNDLE_ID = com.ahmed.rawface
 //   RAWFACE_DEVELOPMENT_TEAM = ABCDE12345
 //   RAWFACE_API_BASE_URL[config=Release] = https:/$()/api.yourdomain.com
 
-RAWFACE_BUNDLE_ID = com.yourcompany.rawface
+RAWFACE_BUNDLE_ID = com.ahmed.rawface
 RAWFACE_DEVELOPMENT_TEAM =
 RAWFACE_SUPPORT_EMAIL = support@example.com
 // Must match the auto-renewable subscriptions in App Store Connect and PRO_PRODUCT_IDS on the backend.
