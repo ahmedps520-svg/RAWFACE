@@ -12,7 +12,7 @@ import { readFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
-import { createPool } from "../src/db/pool.js";
+import { openDatabase } from "../src/db/database.js";
 import { runMigrations } from "../src/db/migrate.js";
 import { createAppleIdentityVerifier, type AppleAccountClient } from "../src/auth/apple.js";
 import { ClaudeAnalysisModel, createAnthropicClient } from "../src/analysis/claude.js";
@@ -42,12 +42,12 @@ const config = loadConfig({
   LOG_LEVEL: "warn",
 });
 
-const pool = createPool(config.database);
-await runMigrations(pool);
+const db = await openDatabase(config.database);
+await runMigrations(db);
 const noApple: AppleAccountClient = { configured: false, exchangeAuthorizationCode: async () => null, revokeRefreshToken: async () => {} };
 const app = await buildApp({
   config: { ...config, env: "test" },
-  pool,
+  db,
   analysisModel: new ClaudeAnalysisModel(createAnthropicClient(config.anthropic.apiKey), {
     model: config.anthropic.model,
     timeoutMs: config.anthropic.timeoutMs,
@@ -63,7 +63,7 @@ try {
   const { accessToken, user } = login.json() as { accessToken: string; user: { id: string } };
   if (depth === "detailed") {
     // Detailed analyses require PRO; grant a short-lived local entitlement for the smoke test.
-    await upsertSubscription(pool, {
+    await upsertSubscription(db, {
       originalTransactionId: `smoke-${user.id}`,
       userId: user.id,
       productId: config.apple.proProductIds[0]!,
@@ -84,12 +84,12 @@ try {
   });
   console.log(`HTTP ${response.statusCode} in ${((Date.now() - started) / 1000).toFixed(1)}s`);
   console.log(JSON.stringify(response.json(), null, 2));
-  const usage = await pool.query(
+  const usage = await db.query(
     "SELECT status, attempts, input_tokens, output_tokens, cache_read_input_tokens, latency_ms FROM analysis_requests ORDER BY created_at DESC LIMIT 1",
   );
   console.log("usage record:", usage.rows[0]);
   process.exitCode = response.statusCode === 200 ? 0 : 1;
 } finally {
   await app.close();
-  await pool.end();
+  await db.close();
 }

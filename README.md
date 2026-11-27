@@ -11,7 +11,7 @@ never ships in the app**.
 ```
 ┌────────────────────┐   HTTPS (JWT)    ┌──────────────────────────┐   HTTPS   ┌────────────────┐
 │  iOS app (SwiftUI) │ ───────────────▶ │  RAWFACE API (Fastify)   │ ────────▶ │  Claude API    │
-│  Swift 6, iOS 18   │ ◀─────────────── │  Node 22 + PostgreSQL    │ ◀──────── │  Opus 5.5      │
+│  Swift 6, iOS 18   │ ◀─────────────── │  ForgeBase fn + SQLite   │ ◀──────── │  Opus 5.5      │
 └────────────────────┘  structured JSON └──────────────────────────┘           └────────────────┘
    on-device history,                      age policy, content filter,
    photos (opt-in),                        quotas, usage tracking,
@@ -25,7 +25,8 @@ never ships in the app**.
 | `backend/src/analysis/prompt.ts` | The facial presentation analysis prompt template |
 | `backend/src/analysis/schema.ts` | Structured output schema Claude must follow |
 | `backend/src/analysis/policy.ts` | Server-side content policy (independent of the prompt) |
-| `backend/migrations/` | PostgreSQL schema |
+| `backend/src/db/` | Database layer: PostgreSQL and SQLite adapters, schema (`migrations.ts`), repositories |
+| `backend/src/forgebase/` | ForgeBase edge-function entry point (the production deployment) |
 | `docker-compose.yml` | Local Postgres + API |
 | `docs/TESTFLIGHT.md` | Step-by-step TestFlight deployment |
 | `.github/workflows/` | CI: backend tests on Postgres; iOS build + tests on a simulator; one-click TestFlight upload |
@@ -173,11 +174,11 @@ For StoreKit verification, download Apple's root certificates once:
 ### 3. Tests
 
 ```bash
-cd backend && npm test            # unit, Claude wire-format and Postgres integration tests
+cd backend && npm run test:all    # every test on PostgreSQL, then again on SQLite (the ForgeBase setup)
 ```
 
 `TEST_DATABASE_URL` defaults to `postgres://postgres@127.0.0.1:55432/rawface_test`; point it at any
-empty database. In Xcode, press ⌘U to run the iOS unit tests (contract decoding against fixtures
+empty database. `npm run test:sqlite` needs no database server. In Xcode, press ⌘U to run the iOS unit tests (contract decoding against fixtures
 generated from the backend, history storage and deletion, and photo metadata stripping).
 
 ### 4. Real end-to-end analysis from the command line
@@ -240,12 +241,13 @@ Error codes the app handles specifically include `age_not_supported`, `consent_r
 
 ## Deployment
 
-- **Backend on Render (included):** `render.yaml` is a Render Blueprint that creates a private
-  PostgreSQL database and the API in Frankfurt, with Render-generated secrets. After it deploys, set
-  `ANTHROPIC_API_KEY` and `APPLE_BUNDLE_ID` on the `rawface-api` service's Environment page; until then
-  `/health/ready` reports them as `not_configured`. Pushes to the configured branch redeploy automatically.
-- **Backend elsewhere:** any container host with PostgreSQL works (Fly.io, Railway, AWS, GCP). Build
-  `backend/Dockerfile`, set the variables from `.env.example` (`NODE_ENV=production`,
-  `DATABASE_SSL=require`, `TRUST_PROXY=true` behind a load balancer), keep `AUTH_DEV_LOGIN=false`, and
-  expose HTTPS. Use a managed database with encryption at rest.
+- **Backend on ForgeBase (live):** the API runs as the `api` edge function in the RAWFACE project:
+  `https://api.forgebase.art/p/yrdbbgdmdzgjcmcctmdi/functions/v1/api`. It is the same Fastify app, bundled by `npm run build:forgebase` into files under
+  ForgeBase's 1 MB limit and deployed with `npm run deploy:forgebase`. Data lives in the project's
+  private `rawface` SQLite database (not exposed through ForgeBase's REST API; row-level security on).
+  Analyses are kept inside ForgeBase's 2-minute request cap by `ANALYSIS_DEADLINE_MS`. Setup and
+  variables: [docs/TESTFLIGHT.md](docs/TESTFLIGHT.md), section 2.
+- **Self-hosted alternative:** `backend/Dockerfile` with PostgreSQL on any container host (Fly.io, Railway,
+  AWS, GCP). Set the variables from `.env.example` (`NODE_ENV=production`, `DATABASE_SSL=require`,
+  `TRUST_PROXY=true`, `AUTH_DEV_LOGIN=false`) and expose HTTPS.
 - **iOS / TestFlight:** see [docs/TESTFLIGHT.md](docs/TESTFLIGHT.md).

@@ -1,4 +1,4 @@
-import type { Queryable } from "./pool.js";
+import { isoAgo, newId, nowIso, type Queryable } from "./database.js";
 
 export interface UserRow {
   id: string;
@@ -9,11 +9,12 @@ export interface UserRow {
 }
 
 export async function upsertUserByAppleSub(db: Queryable, appleSub: string): Promise<UserRow> {
+  const now = nowIso();
   const result = await db.query<UserRow>(
-    `INSERT INTO users (apple_sub) VALUES ($1)
-     ON CONFLICT (apple_sub) DO UPDATE SET last_seen_at = now()
+    `INSERT INTO users (id, apple_sub, created_at, last_seen_at) VALUES ($1, $2, $3, $3)
+     ON CONFLICT (apple_sub) DO UPDATE SET last_seen_at = $3
      RETURNING *`,
-    [appleSub],
+    [newId(), appleSub, now],
   );
   return result.rows[0]!;
 }
@@ -28,13 +29,15 @@ export async function setAppleRefreshToken(db: Queryable, userId: string, encryp
 }
 
 export async function touchUser(db: Queryable, userId: string): Promise<void> {
-  await db.query("UPDATE users SET last_seen_at = now() WHERE id = $1 AND last_seen_at < now() - interval '5 minutes'", [
+  await db.query("UPDATE users SET last_seen_at = $2 WHERE id = $1 AND last_seen_at < $3", [
     userId,
+    nowIso(),
+    isoAgo(5 * 60_000),
   ]);
 }
 
 /** Deletes the user and, through ON DELETE CASCADE, every token, subscription and usage row. */
 export async function deleteUser(db: Queryable, userId: string): Promise<boolean> {
   const result = await db.query("DELETE FROM users WHERE id = $1", [userId]);
-  return (result.rowCount ?? 0) > 0;
+  return result.rowCount > 0;
 }

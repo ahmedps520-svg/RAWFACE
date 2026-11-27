@@ -1,8 +1,8 @@
 import Fastify, { type FastifyError, type FastifyInstance } from "fastify";
 import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
-import type pg from "pg";
 import type { AppConfig } from "./config.js";
+import type { Database } from "./db/database.js";
 import type { AppleAccountClient, AppleIdentityVerifier } from "./auth/apple.js";
 import { TokenService } from "./auth/tokens.js";
 import type { AnalysisModel } from "./analysis/claude.js";
@@ -17,7 +17,7 @@ import { subscriptionRoutes } from "./routes/subscriptions.js";
 
 export interface AppDeps {
   config: AppConfig;
-  pool: pg.Pool;
+  db: Database;
   analysisModel: AnalysisModel;
   appleVerifier: AppleIdentityVerifier;
   appleAccounts: AppleAccountClient;
@@ -81,12 +81,12 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   );
 
   const tokens = new TokenService(
-    deps.pool,
+    deps.db,
     config.auth.jwtSecret,
     config.auth.accessTokenTtlSeconds,
     config.auth.refreshTokenTtlDays,
   );
-  const analysisService = new AnalysisService(deps.pool, deps.analysisModel, config);
+  const analysisService = new AnalysisService(deps.db, deps.analysisModel, config);
   const extended = { ...deps, tokens, analysisService };
 
   await app.register(async (scope) => publicRoutes(scope, deps));

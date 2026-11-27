@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { SignJWT, jwtVerify } from "jose";
-import type pg from "pg";
-import { withTransaction } from "../db/pool.js";
+import type { Database, Queryable } from "../db/database.js";
 import {
   findRefreshTokenForUpdate,
   insertRefreshToken,
@@ -25,7 +24,7 @@ export class TokenService {
   private readonly secret: Uint8Array;
 
   constructor(
-    private readonly pool: pg.Pool,
+    private readonly db: Database,
     jwtSecret: string,
     private readonly accessTtlSeconds: number,
     private readonly refreshTtlDays: number,
@@ -59,7 +58,7 @@ export class TokenService {
     }
   }
 
-  async issuePair(userId: string, db: pg.PoolClient | pg.Pool = this.pool, familyId: string = randomUUID()): Promise<TokenPair> {
+  async issuePair(userId: string, db: Queryable = this.db, familyId: string = randomUUID()): Promise<TokenPair> {
     const refreshToken = randomToken(32);
     await insertRefreshToken(db, {
       userId,
@@ -79,7 +78,7 @@ export class TokenService {
    * token family is revoked and the user must sign in again.
    */
   async rotate(refreshToken: string): Promise<{ userId: string; tokens: TokenPair }> {
-    const outcome = await withTransaction(this.pool, async (client) => {
+    const outcome = await this.db.transaction(async (client) => {
       const row = await findRefreshTokenForUpdate(client, sha256Hex(refreshToken));
       if (!row) return { kind: "invalid" as const };
       if (row.revoked_at) {
@@ -96,7 +95,7 @@ export class TokenService {
   }
 
   async revoke(refreshToken: string): Promise<void> {
-    await withTransaction(this.pool, async (client) => {
+    await this.db.transaction(async (client) => {
       const row = await findRefreshTokenForUpdate(client, sha256Hex(refreshToken));
       if (row) await revokeRefreshTokenFamily(client, row.family_id);
     });

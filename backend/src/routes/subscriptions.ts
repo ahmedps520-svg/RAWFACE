@@ -15,7 +15,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 const NotificationBody = z.object({ signedPayload: z.string().min(20).max(100_000) });
 
 export async function subscriptionRoutes(app: FastifyInstance, deps: AppDeps & { tokens: TokenService }): Promise<void> {
-  const { config, pool, transactionVerifier, tokens } = deps;
+  const { config, db, transactionVerifier, tokens } = deps;
   const authenticate = requireUser(tokens);
 
   function assertOurProduct(transaction: VerifiedTransaction): boolean {
@@ -54,7 +54,7 @@ export async function subscriptionRoutes(app: FastifyInstance, deps: AppDeps & {
         results.push({ transactionId: transaction.transactionId, status: "belongs_to_another_account" });
         continue;
       }
-      const stored = await upsertSubscription(pool, {
+      const stored = await upsertSubscription(db, {
         originalTransactionId: transaction.originalTransactionId,
         userId,
         productId: transaction.productId,
@@ -65,7 +65,7 @@ export async function subscriptionRoutes(app: FastifyInstance, deps: AppDeps & {
       results.push({ transactionId: transaction.transactionId, status: stored ? "applied" : "belongs_to_another_account" });
     }
 
-    return { entitlement: await getEntitlement(pool, userId, config), results };
+    return { entitlement: await getEntitlement(db, userId, config), results };
   });
 
   /** App Store Server Notifications V2: renewals, expirations, refunds and revocations. */
@@ -84,13 +84,13 @@ export async function subscriptionRoutes(app: FastifyInstance, deps: AppDeps & {
     }
     const transaction = notification.transaction;
     if (transaction && assertOurProduct(transaction)) {
-      const existing = await findSubscription(pool, transaction.originalTransactionId);
+      const existing = await findSubscription(db, transaction.originalTransactionId);
       let ownerId = existing?.user_id ?? null;
       if (!ownerId && transaction.appAccountToken && UUID_PATTERN.test(transaction.appAccountToken)) {
-        ownerId = (await findUserById(pool, transaction.appAccountToken))?.id ?? null;
+        ownerId = (await findUserById(db, transaction.appAccountToken))?.id ?? null;
       }
       if (ownerId) {
-        await upsertSubscription(pool, {
+        await upsertSubscription(db, {
           originalTransactionId: transaction.originalTransactionId,
           userId: ownerId,
           productId: transaction.productId,

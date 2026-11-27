@@ -14,7 +14,6 @@ RUN apk add --no-cache curl
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY package.json ./
-COPY migrations ./migrations
 COPY scripts/fetch-apple-root-cas.sh ./scripts/
 # Bake Apple's root certificates into the image for StoreKit verification.
 RUN sh ./scripts/fetch-apple-root-cas.sh ./certs || echo "warning: could not download Apple root certificates"

@@ -33,6 +33,9 @@ const EnvSchema = z.object({
   ANTHROPIC_MODEL: z.string().default("claude-opus-5-5"),
   ANTHROPIC_TIMEOUT_MS: z.coerce.number().int().positive().default(150_000),
   ANTHROPIC_ENABLE_FALLBACKS: booleanFromEnv.default(true),
+  // Hard ceiling for one analysis request, including a corrective retry (0 = none). Set below the
+  // host's request limit, e.g. 110000 on ForgeBase, whose functions stop after 120 s.
+  ANALYSIS_DEADLINE_MS: z.coerce.number().int().nonnegative().default(0),
 
   JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters"),
   ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(3600),
@@ -71,7 +74,7 @@ export interface AppConfig {
   publicBaseUrl: string;
   supportEmail: string;
   database: { url: string; ssl: Env["DATABASE_SSL"]; poolMax: number };
-  anthropic: { apiKey: string; model: string; timeoutMs: number; enableFallbacks: boolean };
+  anthropic: { apiKey: string; model: string; timeoutMs: number; enableFallbacks: boolean; analysisDeadlineMs: number };
   auth: {
     jwtSecret: string;
     accessTokenTtlSeconds: number;
@@ -116,7 +119,8 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
         `APPSTORE_ALLOWED_ENVIRONMENTS includes unsigned environments (${unsafeEnvironments.join(", ")}) in production.`,
       );
     }
-    if (env.DATABASE_SSL === "disable" && !/@(localhost|127\.0\.0\.1)[:/]/.test(env.DATABASE_URL)) {
+    const isSqlite = env.DATABASE_URL.startsWith("sqlite:"); // a local file: there is no network connection to encrypt
+    if (!isSqlite && env.DATABASE_SSL === "disable" && !/@(localhost|127\.0\.0\.1)[:/]/.test(env.DATABASE_URL)) {
       throw new ConfigError("DATABASE_SSL=disable is only allowed for a local database in production.");
     }
   }
@@ -143,6 +147,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
       model: env.ANTHROPIC_MODEL,
       timeoutMs: env.ANTHROPIC_TIMEOUT_MS,
       enableFallbacks: env.ANTHROPIC_ENABLE_FALLBACKS,
+      analysisDeadlineMs: env.ANALYSIS_DEADLINE_MS,
     },
     auth: {
       jwtSecret: env.JWT_SECRET,

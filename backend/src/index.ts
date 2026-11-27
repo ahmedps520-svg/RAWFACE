@@ -1,6 +1,6 @@
 import { loadConfig, ConfigError } from "./config.js";
 import { buildApp } from "./app.js";
-import { createPool } from "./db/pool.js";
+import { openDatabase } from "./db/database.js";
 import { runMigrations } from "./db/migrate.js";
 import { deleteExpiredRefreshTokens } from "./db/refreshTokens.js";
 import { createAppleAccountClient, createAppleIdentityVerifier } from "./auth/apple.js";
@@ -19,8 +19,8 @@ async function main(): Promise<void> {
     throw error;
   }
 
-  const pool = createPool(config.database);
-  await runMigrations(pool, (message) => console.log(message));
+  const db = await openDatabase(config.database);
+  await runMigrations(db, (message) => console.log(message));
 
   const rootCertificates = await loadAppleRootCertificates(config.apple.rootCaDir);
   const transactionVerifier = createTransactionVerifier({
@@ -32,7 +32,7 @@ async function main(): Promise<void> {
 
   const app = await buildApp({
     config,
-    pool,
+    db,
     analysisModel: new ClaudeAnalysisModel(createAnthropicClient(config.anthropic.apiKey), {
       model: config.anthropic.model,
       timeoutMs: config.anthropic.timeoutMs,
@@ -61,7 +61,7 @@ async function main(): Promise<void> {
   }
 
   const cleanup = setInterval(() => {
-    deleteExpiredRefreshTokens(pool).catch((error: unknown) => app.log.error({ err: error }, "token cleanup failed"));
+    deleteExpiredRefreshTokens(db).catch((error: unknown) => app.log.error({ err: error }, "token cleanup failed"));
   }, 6 * 60 * 60 * 1000);
   cleanup.unref();
 
@@ -69,7 +69,7 @@ async function main(): Promise<void> {
     app.log.info({ signal }, "shutting down");
     clearInterval(cleanup);
     await app.close();
-    await pool.end();
+    await db.close();
     process.exit(0);
   };
   process.on("SIGTERM", () => void shutdown("SIGTERM"));

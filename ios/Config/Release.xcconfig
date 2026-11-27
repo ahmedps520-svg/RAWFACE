@@ -1,6 +1,6 @@
 #include "Shared.xcconfig"
 
-// Production backend used by TestFlight and App Store builds. Must be HTTPS.
-RAWFACE_API_BASE_URL = https:/$()/api.example.com
+// Production backend used by TestFlight and App Store builds: the RAWFACE `api` function on ForgeBase.
+RAWFACE_API_BASE_URL = https:/$()/api.forgebase.art/p/yrdbbgdmdzgjcmcctmdi/functions/v1/api
 
 #include? "Local.xcconfig"

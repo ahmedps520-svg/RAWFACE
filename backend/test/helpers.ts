@@ -2,17 +2,21 @@ import { readFileSync } from "node:fs";
 import { createHash, randomBytes } from "node:crypto";
 import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from "jose";
 import type { FastifyInstance } from "fastify";
-import pg from "pg";
 import { buildApp } from "../src/app.js";
 import { loadConfig, type AppConfig } from "../src/config.js";
 import { runMigrations } from "../src/db/migrate.js";
+import { openDatabase, type Database } from "../src/db/database.js";
 import { APPLE_ISSUER, createAppleIdentityVerifier, type AppleAccountClient } from "../src/auth/apple.js";
 import type { AnalysisModel, AnalysisModelInput, AnalysisModelResult } from "../src/analysis/claude.js";
 import type { AnalysisOutput } from "../src/analysis/schema.js";
 import type { TransactionVerifier, VerifiedNotification, VerifiedTransaction } from "../src/billing/appStore.js";
 
+/** TEST_DB=sqlite runs every test on an in-memory SQLite database (the ForgeBase deployment). */
+export const TEST_DIALECT: "postgres" | "sqlite" = process.env.TEST_DB === "sqlite" ? "sqlite" : "postgres";
 export const TEST_DATABASE_URL =
-  process.env.TEST_DATABASE_URL ?? "postgres://postgres@127.0.0.1:55432/rawface_test";
+  TEST_DIALECT === "sqlite"
+    ? "sqlite::memory:"
+    : (process.env.TEST_DATABASE_URL ?? "postgres://postgres@127.0.0.1:55432/rawface_test");
 export const BUNDLE_ID = "com.example.rawface";
 
 export function testConfig(overrides: Record<string, string> = {}): AppConfig {
@@ -29,9 +33,11 @@ export function testConfig(overrides: Record<string, string> = {}): AppConfig {
   });
 }
 
-export async function resetDatabase(pool: pg.Pool): Promise<void> {
-  await pool.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
-  await runMigrations(pool);
+export async function freshDatabase(): Promise<Database> {
+  const db = await openDatabase({ url: TEST_DATABASE_URL, ssl: "disable", poolMax: 5 });
+  if (db.dialect === "postgres") await db.exec("DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
+  await runMigrations(db);
+  return db;
 }
 
 /** A local stand-in for Apple's JWKS so tests can mint valid-looking identity tokens. */
@@ -149,7 +155,7 @@ export const sampleJpegBase64 = () =>
 
 export interface TestContext {
   app: FastifyInstance;
-  pool: pg.Pool;
+  db: Database;
   config: AppConfig;
   model: StubModel;
   apple: Awaited<ReturnType<typeof createFakeApple>>;
@@ -158,20 +164,19 @@ export interface TestContext {
 
 export async function createTestContext(options: { model?: StubModel; config?: Record<string, string> } = {}): Promise<TestContext> {
   const config = testConfig(options.config);
-  const pool = new pg.Pool({ connectionString: TEST_DATABASE_URL, max: 5 });
-  await resetDatabase(pool);
+  const db = await freshDatabase();
   const apple = await createFakeApple();
   const model = options.model ?? new StubModel([sampleOutput()]);
   const transactions = new StubTransactionVerifier();
   const app = await buildApp({
     config,
-    pool,
+    db,
     analysisModel: model,
     appleVerifier: apple.verifier,
     appleAccounts: noopAppleAccounts,
     transactionVerifier: transactions,
   });
-  return { app, pool, config, model, apple, transactions };
+  return { app, db, config, model, apple, transactions };
 }
 
 export async function signIn(ctx: TestContext, sub = "001234.apple.user") {

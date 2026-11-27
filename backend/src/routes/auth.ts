@@ -21,7 +21,7 @@ const DevSignInBody = z.object({ handle: z.string().regex(/^[a-z0-9_-]{1,32}$/).
 const authRateLimit = { rateLimit: { max: 20, timeWindow: "1 minute" } };
 
 export async function authRoutes(app: FastifyInstance, deps: AppDeps & { tokens: TokenService }): Promise<void> {
-  const { config, pool, appleVerifier, appleAccounts, tokens } = deps;
+  const { config, db, appleVerifier, appleAccounts, tokens } = deps;
 
   app.post("/v1/auth/apple", { config: authRateLimit }, async (request) => {
     if (!config.apple.bundleId) {
@@ -39,7 +39,7 @@ export async function authRoutes(app: FastifyInstance, deps: AppDeps & { tokens:
       throw error;
     }
 
-    const user = await upsertUserByAppleSub(pool, identity.sub);
+    const user = await upsertUserByAppleSub(db, identity.sub);
     const isNewUser = user.created_at.getTime() === user.last_seen_at.getTime();
 
     // Keep an (encrypted) Apple refresh token so account deletion can revoke the Apple credential.
@@ -47,7 +47,7 @@ export async function authRoutes(app: FastifyInstance, deps: AppDeps & { tokens:
       try {
         const appleRefreshToken = await appleAccounts.exchangeAuthorizationCode(body.authorizationCode);
         if (appleRefreshToken) {
-          await setAppleRefreshToken(pool, user.id, encryptSecret(appleRefreshToken, config.dataEncryptionKey));
+          await setAppleRefreshToken(db, user.id, encryptSecret(appleRefreshToken, config.dataEncryptionKey));
         }
       } catch (error) {
         request.log.error({ err: error }, "Apple authorization code exchange failed");
@@ -75,7 +75,7 @@ export async function authRoutes(app: FastifyInstance, deps: AppDeps & { tokens:
     app.post("/v1/auth/dev", { config: authRateLimit }, async (request) => {
       if (config.env === "production") throw new HttpError(404, "not_found", "Not found.");
       const body = parseBody(DevSignInBody, request.body);
-      const user = await upsertUserByAppleSub(pool, `dev:${body.handle}`);
+      const user = await upsertUserByAppleSub(db, `dev:${body.handle}`);
       const pair = await tokens.issuePair(user.id);
       return { ...pair, user: { id: user.id, createdAt: user.created_at.toISOString() }, isNewUser: false };
     });

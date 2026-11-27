@@ -15,7 +15,11 @@
     "migrate:prod": "node dist/db/migrate.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "smoke": "tsx scripts/smoke-analysis.ts"
+    "smoke": "tsx scripts/smoke-analysis.ts",
+    "test:sqlite": "TEST_DB=sqlite vitest run",
+    "test:all": "vitest run && TEST_DB=sqlite vitest run",
+    "build:forgebase": "node scripts/build-forgebase.mjs",
+    "deploy:forgebase": "npm run build:forgebase && node scripts/deploy-forgebase.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
@@ -31,6 +35,7 @@
   "devDependencies": {
     "@types/node": "^22.20.7",
     "@types/pg": "^8.23.1",
+    "esbuild": "^0.28.2",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"

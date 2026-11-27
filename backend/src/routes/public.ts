@@ -6,13 +6,13 @@ import { PROMPT_VERSION } from "../analysis/prompt.js";
 import { privacyPolicy, renderLegalHtml, termsOfService } from "../legal/content.js";
 
 export async function publicRoutes(app: FastifyInstance, deps: AppDeps): Promise<void> {
-  const { config, pool, transactionVerifier } = deps;
+  const { config, db, transactionVerifier } = deps;
 
   app.get("/health", async () => ({ status: "ok" }));
 
   app.get("/health/ready", async (_request, reply) => {
     try {
-      await pool.query("SELECT 1");
+      await db.query("SELECT 1");
       return {
         status: "ready",
         ai: config.anthropic.apiKey ? "configured" : "not_configured",

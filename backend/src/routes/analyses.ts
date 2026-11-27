@@ -7,6 +7,7 @@ import { resolveAgePolicy } from "../analysis/age.js";
 import { validateImage } from "../analysis/image.js";
 import type { AnalysisService } from "../analysis/service.js";
 import { HttpError } from "../lib/errors.js";
+import { INVOCATION_HEADER, invocationSignal } from "../lib/invocationSignals.js";
 import { parseBody } from "../lib/validation.js";
 
 const AnalysisBody = z.object({
@@ -64,7 +65,11 @@ export async function analysisRoutes(
           policy,
           depth: body.depth,
           log: request.log,
-          signal: abort.signal,
+          // Also stop when the hosting platform cancels the invocation (e.g. ForgeBase).
+          signal: (() => {
+            const hostSignal = invocationSignal(request.headers[INVOCATION_HEADER]);
+            return hostSignal ? AbortSignal.any([abort.signal, hostSignal]) : abort.signal;
+          })(),
         });
       } finally {
         reply.raw.off("close", onClose);

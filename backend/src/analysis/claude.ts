@@ -15,6 +15,9 @@ export interface AnalysisModelInput {
   corrections?: string[];
   /** Aborted when the app disconnects, so an abandoned analysis stops billing tokens. */
   signal?: AbortSignal;
+  /** Per-call timeout and SDK retries; the pipeline lowers these when a request deadline applies. */
+  timeoutMs?: number;
+  maxRetries?: number;
 }
 
 export interface AnalysisModelResult {
@@ -126,7 +129,11 @@ export class ClaudeAnalysisModel implements AnalysisModel {
           },
         ],
       },
-      { timeout: this.options.timeoutMs, maxRetries: 1, ...(input.signal ? { signal: input.signal } : {}) },
+      {
+        timeout: input.timeoutMs ?? this.options.timeoutMs,
+        maxRetries: input.maxRetries ?? 1,
+        ...(input.signal ? { signal: input.signal } : {}),
+      },
     );
 
     const usage = usageOf(message);

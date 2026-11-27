@@ -35,5 +35,10 @@ jobs:
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
       - run: npm run typecheck
-      - run: npm test
+      - name: Tests on PostgreSQL
+        run: npm test
+      - name: Tests on SQLite (ForgeBase)
+        run: npm run test:sqlite
       - run: npm run build
+      - name: ForgeBase bundle (fails if any file is over 1 MB)
+        run: npm run build:forgebase

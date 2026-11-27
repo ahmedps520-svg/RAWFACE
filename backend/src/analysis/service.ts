@@ -1,8 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
-import type pg from "pg";
 import type { FastifyBaseLogger } from "fastify";
 import type { AppConfig } from "../config.js";
-import { withTransaction } from "../db/pool.js";
+import { forUpdate, type Database } from "../db/database.js";
 import {
   completeRequest,
   countPending,
@@ -36,6 +35,10 @@ const EMPTY_USAGE: AnalysisUsage = {
 
 /** Maximum model calls per analysis: the first attempt plus one policy-corrective retry. */
 const MAX_ATTEMPTS = 2;
+/** With a request deadline, a corrective retry only starts if at least this much time is left. */
+const MIN_RETRY_BUDGET_MS = 35_000;
+/** Time kept back from the deadline for recording the outcome and writing the response. */
+const DEADLINE_MARGIN_MS = 3_000;
 
 export interface QuotaStatus {
   used: number;
@@ -46,14 +49,14 @@ export interface QuotaStatus {
 
 export class AnalysisService {
   constructor(
-    private readonly pool: pg.Pool,
+    private readonly db: Database,
     private readonly model: AnalysisModel,
     private readonly config: AppConfig,
   ) {}
 
   async quotaStatus(userId: string): Promise<QuotaStatus> {
-    const entitlement = await getEntitlement(this.pool, userId, this.config);
-    const window = await quotaWindow(this.pool, userId);
+    const entitlement = await getEntitlement(this.db, userId, this.config);
+    const window = await quotaWindow(this.db, userId);
     return {
       used: window.used,
       limit: entitlement.dailyAnalysisLimit,
@@ -67,8 +70,8 @@ export class AnalysisService {
    * same account, so two parallel uploads cannot both slip under the limit.
    */
   private async reserve(userId: string, policy: AgePolicy, depth: AnalysisDepth): Promise<string> {
-    return withTransaction(this.pool, async (client) => {
-      await client.query("SELECT id FROM users WHERE id = $1 FOR UPDATE", [userId]);
+    return this.db.transaction(async (client) => {
+      await client.query(`SELECT id FROM users WHERE id = $1${forUpdate(client)}`, [userId]);
       await failAbandonedRequests(client, userId);
       if ((await countPending(client, userId)) > 0) {
         throw new HttpError(409, "analysis_in_progress", "An analysis is already running. Please wait for it to finish.");
@@ -114,7 +117,7 @@ export class AnalysisService {
     let model: string | null = null;
 
     const finish = (status: Parameters<typeof completeRequest>[2]["status"], extra: { errorCode?: string; itemsRemoved?: number } = {}) =>
-      completeRequest(this.pool, requestId, {
+      completeRequest(this.db, requestId, {
         status,
         model,
         attempts,
@@ -126,8 +129,16 @@ export class AnalysisService {
 
     try {
       let corrections: string[] = [];
+      const deadlineMs = this.config.anthropic.analysisDeadlineMs;
       while (attempts < MAX_ATTEMPTS) {
         if (signal?.aborted) throw new Anthropic.APIUserAbortError();
+        let timeoutMs: number | undefined;
+        if (deadlineMs > 0) {
+          const remaining = deadlineMs - (Date.now() - startedAt) - DEADLINE_MARGIN_MS;
+          // Not enough time for a corrective retry: stop and block without charging quota.
+          if (attempts > 0 && remaining < MIN_RETRY_BUDGET_MS) break;
+          timeoutMs = Math.max(1_000, Math.min(this.config.anthropic.timeoutMs, remaining));
+        }
         attempts += 1;
         const result = await this.model.analyze({
           imageBase64: image.base64,
@@ -136,6 +147,7 @@ export class AnalysisService {
           depth,
           corrections,
           signal,
+          ...(timeoutMs !== undefined ? { timeoutMs, maxRetries: 0 } : {}),
         });
         usage = addUsage(usage, result.usage);
         model = result.model;

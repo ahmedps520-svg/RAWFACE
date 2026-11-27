@@ -13,18 +13,18 @@ export async function accountRoutes(
   app: FastifyInstance,
   deps: AppDeps & { tokens: TokenService; analysisService: AnalysisService },
 ): Promise<void> {
-  const { config, pool, appleAccounts, tokens, analysisService } = deps;
+  const { config, db, appleAccounts, tokens, analysisService } = deps;
   const authenticate = requireUser(tokens);
 
   app.get("/v1/me", { preHandler: authenticate }, async (request) => {
     const userId = userIdOf(request);
-    const user = await findUserById(pool, userId);
+    const user = await findUserById(db, userId);
     if (!user) throw unauthorized("This account no longer exists.");
-    await touchUser(pool, userId);
+    await touchUser(db, userId);
     const [entitlement, quota, usage] = await Promise.all([
-      getEntitlement(pool, userId, config),
+      getEntitlement(db, userId, config),
       analysisService.quotaStatus(userId),
-      usageSummary(pool, userId),
+      usageSummary(db, userId),
     ]);
     return {
       user: { id: user.id, createdAt: user.created_at.toISOString() },
@@ -41,7 +41,7 @@ export async function accountRoutes(
    */
   app.delete("/v1/me", { preHandler: authenticate }, async (request, reply) => {
     const userId = userIdOf(request);
-    const user = await findUserById(pool, userId);
+    const user = await findUserById(db, userId);
     if (user?.apple_refresh_token_enc && appleAccounts.configured) {
       try {
         await appleAccounts.revokeRefreshToken(decryptSecret(user.apple_refresh_token_enc, config.dataEncryptionKey));
@@ -51,7 +51,7 @@ export async function accountRoutes(
         request.log.error({ err: error }, "Apple credential revocation failed during account deletion");
       }
     }
-    await deleteUser(pool, userId);
+    await deleteUser(db, userId);
     request.log.info("account deleted");
     return reply.code(204).send();
   });

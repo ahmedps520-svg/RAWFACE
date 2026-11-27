@@ -18,35 +18,46 @@ Apple Developer app on an iPhone.
    download the `.p8` file (only downloadable once). Note the **Key ID** and your **Team ID**.
 3. Find your **Team ID** under Membership details.
 
-## 2. Production backend
+## 2. Production backend (ForgeBase)
 
-Deploy `backend/` before uploading the app, because TestFlight builds use the Release configuration,
-which points at your production API.
+The API already runs as the `api` edge function in the **RAWFACE** project on ForgeBase:
+`https://api.forgebase.art/p/yrdbbgdmdzgjcmcctmdi/functions/v1/api`. Release builds of the app point there (`ios/Config/Release.xcconfig`).
 
-1. Provision PostgreSQL 14+ with encryption at rest and TLS.
-2. Deploy the container built from `backend/Dockerfile` (it downloads Apple's root certificates at
-   build time). Set these environment variables (see `backend/.env.example`):
+1. In ForgeBase Studio → RAWFACE → **API & Keys → Env & secrets**, add:
 
-   | Variable | Value |
-   |---|---|
-   | `NODE_ENV` | `production` |
-   | `DATABASE_URL`, `DATABASE_SSL` | your database, `require` |
-   | `ANTHROPIC_API_KEY` | your production key |
-   | `JWT_SECRET` | `openssl rand -hex 32` |
-   | `DATA_ENCRYPTION_KEY` | `openssl rand -base64 32` (keep it safe; losing it only prevents Apple token revocation) |
-   | `APPLE_BUNDLE_ID` | the bundle ID from step 1 |
-   | `APPLE_TEAM_ID`, `APPLE_SIWA_KEY_ID`, `APPLE_SIWA_PRIVATE_KEY` | from step 1.2 (`\n` for newlines) |
-   | `APPLE_APP_APPLE_ID` | the numeric Apple ID from App Store Connect (step 3.1) |
-   | `APPSTORE_ALLOWED_ENVIRONMENTS` | `Production,Sandbox` (TestFlight and App Review purchases are Sandbox) |
-   | `PUBLIC_BASE_URL` | e.g. `https://api.yourdomain.com` |
-   | `SUPPORT_EMAIL` | your support address |
-   | `TRUST_PROXY` | `true` behind a load balancer |
-   | `AUTH_DEV_LOGIN` | `false` (the server refuses to start in production if it is `true`) |
+   | Variable | Value | Secret |
+   |---|---|---|
+   | `ANTHROPIC_API_KEY` | your Anthropic API key | yes |
+   | `APPLE_BUNDLE_ID` | the bundle ID from step 1 | no |
+   | `APPLE_APP_APPLE_ID` | the numeric Apple ID from App Store Connect (step 3.1); needed for Production purchases | no |
+   | `APPLE_TEAM_ID`, `APPLE_SIWA_KEY_ID` | from step 1.2 (lets account deletion revoke Sign in with Apple) | no |
+   | `APPLE_SIWA_PRIVATE_KEY` | the `.p8` contents from step 1.2 (`\n` for newlines) | yes |
+   | `SUPPORT_EMAIL` | your support address (optional) | no |
 
-3. Verify: `curl https://api.yourdomain.com/health/ready` returns `"billing":"configured"`, and
-   `https://api.yourdomain.com/legal/privacy` renders.
-4. Run one real analysis against production data stores from any computer with Node.js 22
-   (Windows, Linux or macOS): `DATABASE_URL=... ANTHROPIC_API_KEY=... npm run smoke -- selfie.jpg --age 30`.
+   Everything else is already set: `NODE_ENV`, `DATABASE_URL` (the project's private `rawface` SQLite
+   database, not exposed through ForgeBase's REST API), the generated `JWT_SECRET` and
+   `DATA_ENCRYPTION_KEY`, `PUBLIC_BASE_URL`, `TRUST_PROXY`, `APPSTORE_ALLOWED_ENVIRONMENTS`, and the
+   `ANALYSIS_DEADLINE_MS` / `ANTHROPIC_TIMEOUT_MS` limits that keep analyses inside ForgeBase's 2-minute
+   request cap. Never delete `JWT_SECRET` or `DATA_ENCRYPTION_KEY`: that signs everyone out and makes
+   stored Apple tokens unreadable.
+2. Restart the function so it reads the new values: Edge Functions → `api` → Deploy (or from the repo,
+   `npm run deploy:forgebase`).
+3. Check `https://api.forgebase.art/p/yrdbbgdmdzgjcmcctmdi/functions/v1/api/health/ready`: `ai` and `signInWithApple` should say `configured`; `billing` says
+   `configured` once `APPLE_BUNDLE_ID` is set. `https://api.forgebase.art/p/yrdbbgdmdzgjcmcctmdi/functions/v1/api/legal/privacy` is your Privacy Policy URL.
+
+**Redeploying after code changes** (from any computer with Node.js 22, including Windows):
+
+```bash
+cd backend
+npm ci
+FORGEBASE_MCP_TOKEN=fbmcp_... FORGEBASE_PROJECT=yrdbbgdmdzgjcmcctmdi npm run deploy:forgebase
+```
+
+The token comes from ForgeBase Studio → Settings → AI assistants (write access). The build splits the
+API into files under ForgeBase's 1 MB-per-file limit and fails if one is too large.
+
+**Self-hosting instead:** `backend/Dockerfile` runs the same API with PostgreSQL on any container host
+(see `backend/.env.example`; `DATABASE_SSL=require`, `TRUST_PROXY=true`, `AUTH_DEV_LOGIN=false`).
 
 ## 3. App Store Connect
 
@@ -59,11 +70,11 @@ which points at your production API.
    review screenshot of the paywall. Optionally add a one-week free trial to the yearly plan (the local
    `Products.storekit` mirrors this).
 3. **App Store Server Notifications:** App Information → App Store Server Notifications → Version 2,
-   URL `https://api.yourdomain.com/v1/appstore/notifications` for both Production and Sandbox.
+   URL `https://api.forgebase.art/p/yrdbbgdmdzgjcmcctmdi/functions/v1/api/v1/appstore/notifications` for both Production and Sandbox.
 4. **App Privacy:** declare *Photos or Videos* (App Functionality, not linked, not used for tracking),
    *User ID* and *Purchase History* (App Functionality, linked), and *Product Interaction* (usage
    records). These match `ios/RAWFACE/Resources/PrivacyInfo.xcprivacy`.
-5. **Privacy Policy URL:** `https://api.yourdomain.com/legal/privacy`.
+5. **Privacy Policy URL:** `https://api.forgebase.art/p/yrdbbgdmdzgjcmcctmdi/functions/v1/api/legal/privacy`.
 6. **Age rating:** answer the questionnaire honestly; RAWFACE has no user-generated content shared
    with others. The app itself requires users to be 13 or older.
 
@@ -85,7 +96,7 @@ App Store Connect API key, so you never need a certificate on your own computer.
 3. **Add GitHub variables** (same page → *Variables*):
    - `APPLE_TEAM_ID`: your 10-character Team ID (developer.apple.com → Account → Membership)
    - `APPLE_BUNDLE_ID`: the bundle ID from step 1, e.g. `com.yourname.rawface`
-   - `RAWFACE_API_BASE_URL`: your deployed backend, e.g. `https://rawface-api.onrender.com`
+   - `RAWFACE_API_BASE_URL` (optional): only if the backend moves away from ForgeBase
    - `RAWFACE_SUPPORT_EMAIL` (optional): your support email
 4. **Run it:** repository → Actions → **TestFlight** → *Run workflow*. It takes about 10–15 minutes.
    Each run uploads a new build number automatically.

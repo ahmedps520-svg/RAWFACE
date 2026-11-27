@@ -187,6 +187,20 @@ describe("image validation", () => {
   });
 });
 
+describe("production configuration", () => {
+  const base = {
+    NODE_ENV: "production",
+    JWT_SECRET: "x".repeat(40),
+    DATA_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64"),
+  };
+  it("requires TLS for remote Postgres but not for a SQLite file", async () => {
+    const { loadConfig } = await import("../src/config.js");
+    expect(() => loadConfig({ ...base, DATABASE_URL: "postgres://u@db.example.com/rawface", DATABASE_SSL: "disable" })).toThrow(/DATABASE_SSL/);
+    expect(() => loadConfig({ ...base, DATABASE_URL: "sqlite:C:\\ForgeBase\\main.db", DATABASE_SSL: "disable" })).not.toThrow();
+    expect(() => loadConfig({ ...base, DATABASE_URL: "sqlite::memory:", AUTH_DEV_LOGIN: "true" })).toThrow(/AUTH_DEV_LOGIN/);
+  });
+});
+
 describe("secret encryption", () => {
   it("round-trips and detects tampering", () => {
     const key = Buffer.alloc(32, 7);

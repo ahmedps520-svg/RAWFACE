@@ -1,40 +1,40 @@
-import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type pg from "pg";
-import { createPool, withTransaction } from "./pool.js";
+import { openDatabase, type Database } from "./database.js";
+import { MIGRATIONS } from "./migrations.js";
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-// Works from both src/db (tsx) and dist/db (compiled): migrations live at the package root.
-const MIGRATIONS_DIR = path.resolve(here, "..", "..", "migrations");
-
-export async function runMigrations(pool: pg.Pool, log: (message: string) => void = () => undefined): Promise<string[]> {
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS schema_migrations (
-      name TEXT PRIMARY KEY,
-      applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
-    )
-  `);
-  const files = (await readdir(MIGRATIONS_DIR)).filter((file) => file.endsWith(".sql")).sort();
-  const applied = new Set(
-    (await pool.query<{ name: string }>("SELECT name FROM schema_migrations")).rows.map((row) => row.name),
+/** Applies pending migrations for the database's dialect. Safe to run on every start. */
+export async function runMigrations(db: Database, log: (message: string) => void = () => undefined): Promise<string[]> {
+  await db.exec(
+    db.dialect === "postgres"
+      ? "CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())"
+      : "CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')))",
   );
-  const newlyApplied: string[] = [];
-  for (const file of files) {
-    if (applied.has(file)) continue;
-    const sql = await readFile(path.join(MIGRATIONS_DIR, file), "utf8");
-    await withTransaction(pool, async (client) => {
-      // Serialize concurrent deploys running migrations at the same time.
-      await client.query("SELECT pg_advisory_xact_lock(727274)");
-      const already = await client.query("SELECT 1 FROM schema_migrations WHERE name = $1", [file]);
-      if (already.rowCount) return;
-      await client.query(sql);
-      await client.query("INSERT INTO schema_migrations (name) VALUES ($1)", [file]);
+  const applied: string[] = [];
+  for (const migration of MIGRATIONS[db.dialect]) {
+    const done = await db.transaction(async (tx) => {
+      // Serialise concurrent deploys running migrations at the same time.
+      if (tx.dialect === "postgres") await tx.query("SELECT pg_advisory_xact_lock(727274)");
+      const existing = await tx.query("SELECT 1 FROM schema_migrations WHERE name = $1", [migration.name]);
+      if (existing.rowCount) return false;
+      for (const statement of splitStatements(migration.sql)) await tx.query(statement);
+      await tx.query("INSERT INTO schema_migrations (name) VALUES ($1)", [migration.name]);
+      return true;
     });
-    newlyApplied.push(file);
-    log(`applied migration ${file}`);
+    if (done) {
+      applied.push(migration.name);
+      log(`applied migration ${migration.name}`);
+    }
   }
-  return newlyApplied;
+  return applied;
+}
+
+/** Splits a migration script on top-level semicolons (the scripts contain no semicolons in strings). */
+function splitStatements(sql: string): string[] {
+  return sql
+    .split(/;\s*(?:\n|$)/)
+    .map((statement) => statement.replace(/^\s*--.*$/gm, "").trim())
+    .filter((statement) => statement.length > 0);
 }
 
 const invokedDirectly = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
@@ -45,14 +45,14 @@ if (invokedDirectly) {
     process.exit(1);
   }
   const ssl = (process.env.DATABASE_SSL ?? "disable") as "disable" | "require" | "no-verify";
-  const pool = createPool({ url, ssl, poolMax: 2 });
-  runMigrations(pool, (message) => console.log(message))
-    .then((applied) => {
-      console.log(applied.length ? `done (${applied.length} applied)` : "database is up to date");
-    })
-    .catch((error: unknown) => {
-      console.error("migration failed:", error);
-      process.exitCode = 1;
-    })
-    .finally(() => pool.end());
+  const db = await openDatabase({ url, ssl, poolMax: 2 });
+  try {
+    const applied = await runMigrations(db, (message) => console.log(message));
+    console.log(applied.length ? `done (${applied.length} applied)` : "database is up to date");
+  } catch (error) {
+    console.error("migration failed:", error);
+    process.exitCode = 1;
+  } finally {
+    await db.close();
+  }
 }

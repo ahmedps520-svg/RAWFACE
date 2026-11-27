@@ -16,7 +16,7 @@ let ctx: TestContext | undefined;
 
 afterEach(async () => {
   await ctx?.app.close();
-  await ctx?.pool.end();
+  await ctx?.db.close();
   ctx = undefined;
 });
 
@@ -37,7 +37,8 @@ async function analyze(context: TestContext, token: string, overrides: Record<st
 }
 
 async function countRows(context: TestContext, sql: string, params: unknown[] = []) {
-  return Number((await context.pool.query<{ count: string }>(sql, params)).rows[0]!.count);
+  const row = (await context.db.query(sql, params)).rows[0]!;
+  return Number(Object.values(row)[0]);
 }
 
 describe("authentication", () => {
@@ -116,7 +117,7 @@ describe("analysis pipeline", () => {
     expect(numbers).not.toContain(37);
     expect(ctx.model.calls[0]!.policy.age).toBe(37);
 
-    const row = (await ctx.pool.query("SELECT * FROM analysis_requests")).rows[0];
+    const row = (await ctx.db.query("SELECT * FROM analysis_requests")).rows[0];
     expect(row).toMatchObject({ status: "succeeded", age_group: "adult", input_tokens: 1500, output_tokens: 900 });
   });
 
@@ -168,8 +169,23 @@ describe("analysis pipeline", () => {
     expect(response.statusCode).toBe(200);
     expect(model.calls).toHaveLength(2);
     expect(model.calls[1]!.corrections).toContain("attractiveness ratings or rankings");
-    const row = (await ctx.pool.query("SELECT attempts, input_tokens FROM analysis_requests")).rows[0];
+    const row = (await ctx.db.query("SELECT attempts, input_tokens FROM analysis_requests")).rows[0];
     expect(row).toEqual({ attempts: 2, input_tokens: 3000 });
+  });
+
+  it("respects the request deadline: bounded Claude timeout and no late retry", async () => {
+    const model = new StubModel([sampleOutput({ headline: "Honestly a 6 out of 10." }), sampleOutput()]);
+    ctx = await createTestContext({ model, config: { ANALYSIS_DEADLINE_MS: "20000" } });
+    const { accessToken } = await signIn(ctx);
+    const response = await analyze(ctx, accessToken);
+    // 20 s leaves less than the 35 s retry budget, so the violating first attempt is blocked, not retried.
+    expect(response.statusCode).toBe(502);
+    expect(response.json().error.code).toBe("analysis_unavailable");
+    expect(model.calls).toHaveLength(1);
+    expect(model.calls[0]!.timeoutMs).toBeLessThanOrEqual(17_000);
+    expect(model.calls[0]!.maxRetries).toBe(0);
+    const quota = await ctx.app.inject({ method: "GET", url: "/v1/analyses/quota", headers: { authorization: `Bearer ${accessToken}` } });
+    expect(quota.json().used).toBe(0);
   });
 
   it("blocks the analysis without charging quota if violations persist", async () => {
@@ -222,7 +238,7 @@ describe("analysis pipeline", () => {
   it("rejects concurrent analyses for the same user", async () => {
     ctx = await createTestContext();
     const { accessToken, user } = await signIn(ctx);
-    await ctx.pool.query(
+    await ctx.db.query(
       "INSERT INTO analysis_requests (user_id, status, age_group, depth, prompt_version) VALUES ($1, 'pending', 'adult', 'standard', 'x')",
       [user.id],
     );
@@ -258,7 +274,7 @@ describe("analysis pipeline", () => {
     await new Promise((resolve) => setTimeout(resolve, 300));
 
     expect(sawAbort).toBe(true);
-    const row = (await ctx.pool.query("SELECT status, error_code FROM analysis_requests")).rows[0];
+    const row = (await ctx.db.query("SELECT status, error_code FROM analysis_requests")).rows[0];
     expect(row).toEqual({ status: "failed", error_code: "client_cancelled" });
     const quota = await ctx.app.inject({ method: "GET", url: "/v1/analyses/quota", headers: { authorization: `Bearer ${accessToken}` } });
     expect(quota.json().used).toBe(0);

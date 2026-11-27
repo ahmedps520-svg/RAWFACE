@@ -69,13 +69,35 @@ function toVerifiedTransaction(decoded: JWSTransactionDecodedPayload): VerifiedT
   };
 }
 
-export async function loadAppleRootCertificates(directory: string): Promise<Buffer[]> {
+const APPLE_ROOT_CERTIFICATE_URLS = [
+  "https://www.apple.com/certificateauthority/AppleRootCA-G3.cer",
+  "https://www.apple.com/certificateauthority/AppleRootCA-G2.cer",
+  "https://www.apple.com/certificateauthority/AppleIncRootCertificate.cer",
+];
+
+/**
+ * Loads Apple's root certificates from `directory`. When none are there and `download` is set
+ * (hosts without a writable image, such as ForgeBase functions), fetches them from apple.com.
+ */
+export async function loadAppleRootCertificates(directory: string, download = false): Promise<Buffer[]> {
   try {
     const files = (await readdir(directory)).filter((file) => /\.(cer|der)$/i.test(file));
-    return Promise.all(files.map((file) => readFile(path.join(directory, file))));
+    if (files.length > 0) return Promise.all(files.map((file) => readFile(path.join(directory, file))));
   } catch {
-    return [];
+    /* no certificate directory */
   }
+  if (!download) return [];
+  const certificates: (Buffer | null)[] = await Promise.all(
+    APPLE_ROOT_CERTIFICATE_URLS.map(async (url): Promise<Buffer | null> => {
+      try {
+        const response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+        return response.ok ? Buffer.from(await response.arrayBuffer()) : null;
+      } catch {
+        return null;
+      }
+    }),
+  );
+  return certificates.filter((certificate): certificate is Buffer => certificate !== null);
 }
 
 export function createTransactionVerifier(options: {

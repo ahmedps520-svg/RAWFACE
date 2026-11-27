@@ -1,5 +1,5 @@
 import type { AppConfig } from "../config.js";
-import type { Queryable } from "../db/pool.js";
+import type { Queryable } from "../db/database.js";
 import { findActiveSubscription } from "../db/subscriptions.js";
 
 export type Tier = "free" | "pro";
