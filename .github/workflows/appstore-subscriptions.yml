@@ -1,0 +1,23 @@
+# Creates the RAWFACE PRO subscriptions in App Store Connect (safe to re-run).
+# Uses the same secrets as the TestFlight workflow: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8.
+name: App Store subscriptions
+
+on:
+  workflow_dispatch:
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Create RAWFACE PRO subscriptions
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          BUNDLE_ID: ${{ vars.APPLE_BUNDLE_ID || secrets.APPLE_BUNDLE_ID }}
+        run: node ios/AppStore/setup-subscriptions.mjs
