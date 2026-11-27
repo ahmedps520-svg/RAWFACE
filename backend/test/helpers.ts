@@ -1,0 +1,183 @@
+import { readFileSync } from "node:fs";
+import { createHash, randomBytes } from "node:crypto";
+import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from "jose";
+import type { FastifyInstance } from "fastify";
+import pg from "pg";
+import { buildApp } from "../src/app.js";
+import { loadConfig, type AppConfig } from "../src/config.js";
+import { runMigrations } from "../src/db/migrate.js";
+import { APPLE_ISSUER, createAppleIdentityVerifier, type AppleAccountClient } from "../src/auth/apple.js";
+import type { AnalysisModel, AnalysisModelInput, AnalysisModelResult } from "../src/analysis/claude.js";
+import type { AnalysisOutput } from "../src/analysis/schema.js";
+import type { TransactionVerifier, VerifiedNotification, VerifiedTransaction } from "../src/billing/appStore.js";
+
+export const TEST_DATABASE_URL =
+  process.env.TEST_DATABASE_URL ?? "postgres://postgres@127.0.0.1:55432/rawface_test";
+export const BUNDLE_ID = "com.example.rawface";
+
+export function testConfig(overrides: Record<string, string> = {}): AppConfig {
+  return loadConfig({
+    NODE_ENV: "test",
+    DATABASE_URL: TEST_DATABASE_URL,
+    ANTHROPIC_API_KEY: "test-key-not-used",
+    JWT_SECRET: "test-secret-test-secret-test-secret-123",
+    DATA_ENCRYPTION_KEY: randomBytes(32).toString("base64"),
+    APPLE_BUNDLE_ID: BUNDLE_ID,
+    FREE_DAILY_ANALYSES: "3",
+    PRO_DAILY_ANALYSES: "5",
+    ...overrides,
+  });
+}
+
+export async function resetDatabase(pool: pg.Pool): Promise<void> {
+  await pool.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
+  await runMigrations(pool);
+}
+
+/** A local stand-in for Apple's JWKS so tests can mint valid-looking identity tokens. */
+export async function createFakeApple() {
+  const { publicKey, privateKey } = await generateKeyPair("RS256");
+  const jwk = { ...(await exportJWK(publicKey)), kid: "test-key", alg: "RS256", use: "sig" };
+  const keySet = createLocalJWKSet({ keys: [jwk] });
+  return {
+    verifier: createAppleIdentityVerifier(BUNDLE_ID, keySet),
+    async identityToken(options: { sub: string; rawNonce: string; audience?: string; issuer?: string; nonce?: string }) {
+      return new SignJWT({
+        nonce: options.nonce ?? createHash("sha256").update(options.rawNonce).digest("hex"),
+        nonce_supported: true,
+      })
+        .setProtectedHeader({ alg: "RS256", kid: "test-key" })
+        .setIssuer(options.issuer ?? APPLE_ISSUER)
+        .setAudience(options.audience ?? BUNDLE_ID)
+        .setSubject(options.sub)
+        .setIssuedAt()
+        .setExpirationTime("10m")
+        .sign(privateKey);
+    },
+  };
+}
+
+export const noopAppleAccounts: AppleAccountClient = {
+  configured: false,
+  async exchangeAuthorizationCode() {
+    return null;
+  },
+  async revokeRefreshToken() {},
+};
+
+/** A well-formed model output used to drive the pipeline in tests. */
+export function sampleOutput(overrides: Partial<AnalysisOutput> = {}): AnalysisOutput {
+  return {
+    image_check: {
+      people_visible: 1,
+      face_clearly_visible: true,
+      verdict: "analyzable",
+      issues: [],
+      retake_guidance: "",
+    },
+    minor_safeguards_applied: false,
+    headline: "Strong grooming let down by flat overhead light.",
+    overview: "Your hair and brows look deliberate. The light from above leaves your eyes in shadow.",
+    overall_assessment: "In my opinion the fastest win is the lighting: face a window and the photo improves immediately.",
+    scores: {
+      lighting: { score: 54, rationale: "Overhead light casts shadows under the brow line." },
+      image_clarity: { score: 81, rationale: "Eyes are in focus with mild noise in the background." },
+      composition: { score: 72, rationale: "Slightly low camera angle and a busy background." },
+      grooming: { score: 77, rationale: "Clean edges on the haircut; brows are tidy." },
+    },
+    observations: [
+      { area: "symmetry", observation: "The head tilt makes the left side look lower.", suggestion: "Level the camera." },
+      { area: "expression", observation: "The expression reads as tense.", suggestion: "Relax the jaw before the shot." },
+    ],
+    strengths: [{ title: "Well-kept haircut", detail: "The fade is clean and recent." }],
+    improvements: [
+      { title: "Fix the light", detail: "Face a window at eye level.", priority: "high", category: "photography" },
+    ],
+    hairstyle: {
+      current_assessment: "A short textured crop that suits your hair density.",
+      suggestions: [
+        { name: "Textured crop with low taper", rationale: "Keeps volume on top.", how_to_ask: "Ask for a low taper and point-cut top.", maintenance: "medium" },
+      ],
+    },
+    grooming: [{ area: "Brows", recommendation: "Keep tidying stray hairs between the brows." }],
+    skincare: [{ recommendation: "Use a light moisturiser with SPF in the morning.", why: "The forehead shows some shine." }],
+    photography: [{ tip: "Hold the camera at eye level, arm's length or further.", why: "Avoids lens distortion." }],
+    action_plan: [{ timeframe: "today", action: "Retake the photo facing a window." }],
+    ...overrides,
+  };
+}
+
+export class StubModel implements AnalysisModel {
+  calls: AnalysisModelInput[] = [];
+  constructor(public responses: (AnalysisOutput | Error)[]) {}
+  async analyze(input: AnalysisModelInput): Promise<AnalysisModelResult> {
+    this.calls.push(input);
+    const next = this.responses.length > 1 ? this.responses.shift()! : this.responses[0]!;
+    if (next instanceof Error) throw next;
+    return {
+      output: structuredClone(next),
+      model: "claude-opus-5-5",
+      usage: { inputTokens: 1500, outputTokens: 900, cacheReadInputTokens: 0, cacheCreationInputTokens: 0 },
+    };
+  }
+}
+
+export class StubTransactionVerifier implements TransactionVerifier {
+  configured = true;
+  transactions = new Map<string, VerifiedTransaction>();
+  notifications = new Map<string, VerifiedNotification>();
+  async verifyTransaction(jws: string) {
+    const transaction = this.transactions.get(jws);
+    if (!transaction) {
+      const { TransactionVerificationError } = await import("../src/billing/appStore.js");
+      throw new TransactionVerificationError("unknown test transaction");
+    }
+    return transaction;
+  }
+  async verifyNotification(payload: string) {
+    const notification = this.notifications.get(payload);
+    if (!notification) {
+      const { TransactionVerificationError } = await import("../src/billing/appStore.js");
+      throw new TransactionVerificationError("unknown test notification");
+    }
+    return notification;
+  }
+}
+
+export const sampleJpegBase64 = () =>
+  readFileSync(new URL("./fixtures/sample.jpg", import.meta.url)).toString("base64");
+
+export interface TestContext {
+  app: FastifyInstance;
+  pool: pg.Pool;
+  config: AppConfig;
+  model: StubModel;
+  apple: Awaited<ReturnType<typeof createFakeApple>>;
+  transactions: StubTransactionVerifier;
+}
+
+export async function createTestContext(options: { model?: StubModel; config?: Record<string, string> } = {}): Promise<TestContext> {
+  const config = testConfig(options.config);
+  const pool = new pg.Pool({ connectionString: TEST_DATABASE_URL, max: 5 });
+  await resetDatabase(pool);
+  const apple = await createFakeApple();
+  const model = options.model ?? new StubModel([sampleOutput()]);
+  const transactions = new StubTransactionVerifier();
+  const app = await buildApp({
+    config,
+    pool,
+    analysisModel: model,
+    appleVerifier: apple.verifier,
+    appleAccounts: noopAppleAccounts,
+    transactionVerifier: transactions,
+  });
+  return { app, pool, config, model, apple, transactions };
+}
+
+export async function signIn(ctx: TestContext, sub = "001234.apple.user") {
+  const rawNonce = randomBytes(16).toString("hex");
+  const identityToken = await ctx.apple.identityToken({ sub, rawNonce });
+  const response = await ctx.app.inject({ method: "POST", url: "/v1/auth/apple", payload: { identityToken, rawNonce } });
+  if (response.statusCode !== 200) throw new Error(`sign-in failed: ${response.body}`);
+  return response.json() as { accessToken: string; refreshToken: string; user: { id: string } };
+}

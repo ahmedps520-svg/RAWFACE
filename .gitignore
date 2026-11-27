@@ -1,0 +1,10 @@
+.DS_Store
+# Xcode
+ios/build/
+ios/DerivedData/
+*.xcuserstate
+xcuserdata/
+ios/Config/Local.xcconfig
+# Secrets
+*.p8
+.env

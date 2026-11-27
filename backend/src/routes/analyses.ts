@@ -1,0 +1,58 @@
+import { z } from "zod";
+import type { FastifyInstance } from "fastify";
+import type { AppDeps } from "../app.js";
+import { requireUser, userIdOf } from "../auth/plugin.js";
+import type { TokenService } from "../auth/tokens.js";
+import { resolveAgePolicy } from "../analysis/age.js";
+import { validateImage } from "../analysis/image.js";
+import type { AnalysisService } from "../analysis/service.js";
+import { HttpError } from "../lib/errors.js";
+import { parseBody } from "../lib/validation.js";
+
+const AnalysisBody = z.object({
+  image: z.object({
+    data: z.string().min(1),
+    mediaType: z.enum(["image/jpeg", "image/png"]),
+  }),
+  // Validated by resolveAgePolicy so out-of-range values get specific error codes.
+  age: z.unknown(),
+  consent: z.object({
+    processing: z.boolean(),
+  }),
+  depth: z.enum(["standard", "detailed"]).default("standard"),
+});
+
+export async function analysisRoutes(
+  app: FastifyInstance,
+  deps: AppDeps & { tokens: TokenService; analysisService: AnalysisService },
+): Promise<void> {
+  const { config, tokens, analysisService } = deps;
+  const authenticate = requireUser(tokens);
+
+  app.post(
+    "/v1/analyses",
+    {
+      preHandler: authenticate,
+      bodyLimit: 8 * 1024 * 1024,
+      config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
+    },
+    async (request) => {
+      const userId = userIdOf(request);
+      const body = parseBody(AnalysisBody, request.body);
+      if (!body.consent.processing) {
+        throw new HttpError(
+          422,
+          "consent_required",
+          "Please confirm that RAWFACE may process this photo before starting the analysis.",
+        );
+      }
+      const policy = resolveAgePolicy(body.age, config.limits.minUserAge);
+      const image = validateImage(body.image.data, body.image.mediaType);
+      return analysisService.analyze({ userId, image, policy, depth: body.depth, log: request.log });
+    },
+  );
+
+  app.get("/v1/analyses/quota", { preHandler: authenticate }, async (request) => {
+    return analysisService.quotaStatus(userIdOf(request));
+  });
+}

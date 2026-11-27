@@ -1,0 +1,32 @@
+# Local stack: PostgreSQL + RAWFACE API.  Usage:  cp backend/.env.example backend/.env  (fill in)  &&  docker compose up --build
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: rawface
+      POSTGRES_PASSWORD: rawface
+      POSTGRES_DB: rawface
+    ports:
+      - "5432:5432"
+    volumes:
+      - rawface-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rawface"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build: ./backend
+    env_file: ./backend/.env
+    environment:
+      DATABASE_URL: postgres://rawface:rawface@db:5432/rawface
+      DATABASE_SSL: disable
+      NODE_ENV: development
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  rawface-db:
