@@ -74,7 +74,8 @@ actor APIClient {
         self.baseURL = baseURL
         self.keychain = keychain
         let configuration = URLSessionConfiguration.default
-        configuration.timeoutIntervalForRequest = 30
+        // Every request sets its own timeout; the session ceiling must allow the long analysis call.
+        configuration.timeoutIntervalForRequest = APIClient.analysisTimeout
         configuration.timeoutIntervalForResource = 240
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         configuration.urlCache = nil

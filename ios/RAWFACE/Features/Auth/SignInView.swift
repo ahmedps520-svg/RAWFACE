@@ -93,7 +93,7 @@ struct SignInView: View {
         }
     }
 
-    private func run(_ work: () async throws -> Void) async {
+    private func run(_ work: @MainActor () async throws -> Void) async {
         isWorking = true
         errorMessage = nil
         defer { isWorking = false }

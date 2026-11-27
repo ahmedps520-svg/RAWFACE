@@ -113,7 +113,7 @@ final class HistoryStore {
     }
 
     private func load() {
-        guard FileManager.default.fileExists(atPath: indexURL.path()) else { return }
+        guard FileManager.default.fileExists(atPath: indexURL.path(percentEncoded: false)) else { return }
         do {
             let data = try Data(contentsOf: indexURL)
             records = try JSONCoding.makeDecoder().decode([AnalysisRecord].self, from: data)

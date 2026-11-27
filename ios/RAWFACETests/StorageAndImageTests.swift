@@ -7,8 +7,9 @@ import UniformTypeIdentifiers
 
 @MainActor
 struct HistoryStoreTests {
+    /// The directory name contains spaces, like the real "Application Support" location.
     private func makeStore() -> (HistoryStore, URL) {
-        let directory = FileManager.default.temporaryDirectory.appending(path: "rawface-tests-\(UUID().uuidString)")
+        let directory = FileManager.default.temporaryDirectory.appending(path: "RAWFACE Tests \(UUID().uuidString)", directoryHint: .isDirectory)
         return (HistoryStore(directory: directory), directory)
     }
 
@@ -41,7 +42,7 @@ struct HistoryStoreTests {
 
         try store.delete("a")
         #expect(store.records.isEmpty)
-        #expect(!FileManager.default.fileExists(atPath: directory.appending(path: "Photos/a.jpg").path()))
+        #expect(!FileManager.default.fileExists(atPath: directory.appending(path: "Photos/a.jpg").path(percentEncoded: false)))
     }
 
     @Test func deletesAllPhotosButKeepsAnalyses() throws {

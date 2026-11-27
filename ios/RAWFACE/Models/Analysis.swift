@@ -16,7 +16,7 @@ struct AnalysisResult: Codable, Identifiable, Hashable, Sendable {
     let overview: String
     let overallAssessment: String
     let imageCheck: ImageCheck
-    let observations: [Observation]
+    let observations: [VisualObservation]
     let strengths: [Strength]
     let improvements: [Improvement]
     let hairstyle: Hairstyle
@@ -108,7 +108,8 @@ struct ImageIssue: Codable, Hashable, Sendable {
     let description: String
 }
 
-struct Observation: Codable, Hashable, Sendable {
+/// Named to avoid shadowing Apple's `Observation` module, which `@Observable` expands into.
+struct VisualObservation: Codable, Hashable, Sendable {
     let area: String
     let label: String
     let observation: String
