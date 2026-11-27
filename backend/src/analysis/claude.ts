@@ -13,6 +13,8 @@ export interface AnalysisModelInput {
   depth: AnalysisDepth;
   /** Policy categories a previous attempt violated, for a corrective retry. */
   corrections?: string[];
+  /** Aborted when the app disconnects, so an abandoned analysis stops billing tokens. */
+  signal?: AbortSignal;
 }
 
 export interface AnalysisModelResult {
@@ -124,7 +126,7 @@ export class ClaudeAnalysisModel implements AnalysisModel {
           },
         ],
       },
-      { timeout: this.options.timeoutMs, maxRetries: 1 },
+      { timeout: this.options.timeoutMs, maxRetries: 1, ...(input.signal ? { signal: input.signal } : {}) },
     );
 
     const usage = usageOf(message);

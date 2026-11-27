@@ -104,8 +104,9 @@ export class AnalysisService {
     policy: AgePolicy;
     depth: AnalysisDepth;
     log: FastifyBaseLogger;
+    signal?: AbortSignal;
   }): Promise<AnalysisResponse> {
-    const { userId, image, policy, depth, log } = args;
+    const { userId, image, policy, depth, log, signal } = args;
     const requestId = await this.reserve(userId, policy, depth);
     const startedAt = Date.now();
     let usage = EMPTY_USAGE;
@@ -126,6 +127,7 @@ export class AnalysisService {
     try {
       let corrections: string[] = [];
       while (attempts < MAX_ATTEMPTS) {
+        if (signal?.aborted) throw new Anthropic.APIUserAbortError();
         attempts += 1;
         const result = await this.model.analyze({
           imageBase64: image.base64,
@@ -133,6 +135,7 @@ export class AnalysisService {
           policy,
           depth,
           corrections,
+          signal,
         });
         usage = addUsage(usage, result.usage);
         model = result.model;
@@ -191,6 +194,11 @@ export class AnalysisService {
         usage = addUsage(usage, error.usage);
         await finish("failed", { errorCode: "invalid_output" });
         throw new HttpError(502, "analysis_failed", "The analysis didn't complete. Please try again.");
+      }
+      if (error instanceof Anthropic.APIUserAbortError || signal?.aborted) {
+        // The app cancelled or disconnected: record it, but it never counts toward the quota.
+        await finish("failed", { errorCode: "client_cancelled" });
+        throw new HttpError(499, "analysis_cancelled", "The analysis was cancelled.");
       }
       if (error instanceof Anthropic.APIConnectionTimeoutError) {
         await finish("failed", { errorCode: "timeout" });

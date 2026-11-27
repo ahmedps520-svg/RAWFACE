@@ -36,7 +36,7 @@ export async function analysisRoutes(
       bodyLimit: 8 * 1024 * 1024,
       config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
     },
-    async (request) => {
+    async (request, reply) => {
       const userId = userIdOf(request);
       const body = parseBody(AnalysisBody, request.body);
       if (!body.consent.processing) {
@@ -48,7 +48,24 @@ export async function analysisRoutes(
       }
       const policy = resolveAgePolicy(body.age, config.limits.minUserAge);
       const image = validateImage(body.image.data, body.image.mediaType);
-      return analysisService.analyze({ userId, image, policy, depth: body.depth, log: request.log });
+
+      const abort = new AbortController();
+      const onClose = () => {
+        if (!reply.raw.writableFinished) abort.abort();
+      };
+      reply.raw.once("close", onClose);
+      try {
+        return await analysisService.analyze({
+          userId,
+          image,
+          policy,
+          depth: body.depth,
+          log: request.log,
+          signal: abort.signal,
+        });
+      } finally {
+        reply.raw.off("close", onClose);
+      }
     },
   );
 

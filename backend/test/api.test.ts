@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import Anthropic from "@anthropic-ai/sdk";
 import { afterEach, describe, expect, it } from "vitest";
 import { ModelRefusalError } from "../src/analysis/claude.js";
 import {
@@ -228,6 +229,39 @@ describe("analysis pipeline", () => {
     const response = await analyze(ctx, accessToken);
     expect(response.statusCode).toBe(409);
     expect(response.json().error.code).toBe("analysis_in_progress");
+  });
+
+  it("aborts the Claude call and refunds quota when the app disconnects", async () => {
+    let sawAbort = false;
+    const model = new StubModel([sampleOutput()]);
+    model.analyze = (input) =>
+      new Promise((_resolve, reject) => {
+        input.signal?.addEventListener("abort", () => {
+          sawAbort = true;
+          reject(new Anthropic.APIUserAbortError());
+        });
+      });
+    ctx = await createTestContext({ model });
+    const { accessToken } = await signIn(ctx);
+    const address = await ctx.app.listen({ port: 0, host: "127.0.0.1" });
+
+    const client = new AbortController();
+    const request = fetch(`${address}/v1/analyses`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json" },
+      body: JSON.stringify(analysisPayload()),
+      signal: client.signal,
+    }).catch(() => undefined);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    client.abort();
+    await request;
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    expect(sawAbort).toBe(true);
+    const row = (await ctx.pool.query("SELECT status, error_code FROM analysis_requests")).rows[0];
+    expect(row).toEqual({ status: "failed", error_code: "client_cancelled" });
+    const quota = await ctx.app.inject({ method: "GET", url: "/v1/analyses/quota", headers: { authorization: `Bearer ${accessToken}` } });
+    expect(quota.json().used).toBe(0);
   });
 
   it("validates image uploads", async () => {
