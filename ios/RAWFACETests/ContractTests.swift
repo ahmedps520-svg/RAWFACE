@@ -24,7 +24,7 @@ struct ContractTests {
         #expect(result.improvements.first?.priority == .high)
         #expect(result.actionPlan.first?.timeframe == .today)
         #expect(result.safeguards.minorSafeguardsApplied == false)
-        #expect(result.disclaimer.contains("AI opinion"))
+        #expect(result.disclaimer.contains("subjective opinion"))
         // Fractional-second ISO 8601 timestamps from the backend.
         #expect(abs(result.createdAt.timeIntervalSince1970 - 1_795_774_530.123) < 0.01)
     }
