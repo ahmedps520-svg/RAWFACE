@@ -24,6 +24,9 @@ export async function authRoutes(app: FastifyInstance, deps: AppDeps & { tokens:
   const { config, pool, appleVerifier, appleAccounts, tokens } = deps;
 
   app.post("/v1/auth/apple", { config: authRateLimit }, async (request) => {
+    if (!config.apple.bundleId) {
+      throw new HttpError(503, "auth_not_configured", "Sign in isn't available yet. The server is still being set up.");
+    }
     const body = parseBody(AppleSignInBody, request.body);
     let identity;
     try {

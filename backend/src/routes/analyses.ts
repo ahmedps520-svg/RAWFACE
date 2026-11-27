@@ -38,6 +38,9 @@ export async function analysisRoutes(
     },
     async (request, reply) => {
       const userId = userIdOf(request);
+      if (!config.anthropic.apiKey) {
+        throw new HttpError(503, "ai_not_configured", "Analysis isn't available yet. The server is still being set up.");
+      }
       const body = parseBody(AnalysisBody, request.body);
       if (!body.consent.processing) {
         throw new HttpError(

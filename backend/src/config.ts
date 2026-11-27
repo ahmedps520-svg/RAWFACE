@@ -19,14 +19,17 @@ const EnvSchema = z.object({
   PORT: z.coerce.number().int().positive().default(8080),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   TRUST_PROXY: booleanFromEnv.default(false),
-  PUBLIC_BASE_URL: z.string().url().default("http://localhost:8080"),
+  PUBLIC_BASE_URL: z.string().url().optional(),
+  // Set automatically by Render; used when PUBLIC_BASE_URL is not given.
+  RENDER_EXTERNAL_URL: z.string().url().optional(),
   SUPPORT_EMAIL: z.string().email().default("support@example.com"),
 
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
   DATABASE_SSL: z.enum(["disable", "require", "no-verify"]).default("disable"),
   DATABASE_POOL_MAX: z.coerce.number().int().positive().default(10),
 
-  ANTHROPIC_API_KEY: z.string().min(1, "ANTHROPIC_API_KEY is required"),
+  // May be empty while a deployment is being set up: analyses then return 503 ai_not_configured.
+  ANTHROPIC_API_KEY: z.string().default(""),
   ANTHROPIC_MODEL: z.string().default("claude-opus-5-5"),
   ANTHROPIC_TIMEOUT_MS: z.coerce.number().int().positive().default(150_000),
   ANTHROPIC_ENABLE_FALLBACKS: booleanFromEnv.default(true),
@@ -40,7 +43,8 @@ const EnvSchema = z.object({
       message: "DATA_ENCRYPTION_KEY must be 32 random bytes, base64-encoded (openssl rand -base64 32)",
     }),
 
-  APPLE_BUNDLE_ID: z.string().min(1, "APPLE_BUNDLE_ID is required"),
+  // May be empty while a deployment is being set up: Sign in with Apple and purchases then return 503.
+  APPLE_BUNDLE_ID: z.string().default(""),
   APPLE_TEAM_ID: z.string().optional(),
   APPLE_SIWA_KEY_ID: z.string().optional(),
   APPLE_SIWA_PRIVATE_KEY: z.string().optional(),
@@ -112,7 +116,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
         `APPSTORE_ALLOWED_ENVIRONMENTS includes unsigned environments (${unsafeEnvironments.join(", ")}) in production.`,
       );
     }
-    if (env.DATABASE_SSL === "disable" && !/localhost|127\.0\.0\.1/.test(env.DATABASE_URL)) {
+    if (env.DATABASE_SSL === "disable" && !/@(localhost|127\.0\.0\.1)[:/]/.test(env.DATABASE_URL)) {
       throw new ConfigError("DATABASE_SSL=disable is only allowed for a local database in production.");
     }
   }
@@ -131,7 +135,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
     port: env.PORT,
     logLevel: env.LOG_LEVEL,
     trustProxy: env.TRUST_PROXY,
-    publicBaseUrl: env.PUBLIC_BASE_URL.replace(/\/$/, ""),
+    publicBaseUrl: (env.PUBLIC_BASE_URL ?? env.RENDER_EXTERNAL_URL ?? `http://localhost:${env.PORT}`).replace(/\/$/, ""),
     supportEmail: env.SUPPORT_EMAIL,
     database: { url: env.DATABASE_URL, ssl: env.DATABASE_SSL, poolMax: env.DATABASE_POOL_MAX },
     anthropic: {

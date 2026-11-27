@@ -20,5 +20,5 @@ COPY scripts/fetch-apple-root-cas.sh ./scripts/
 RUN sh ./scripts/fetch-apple-root-cas.sh ./certs || echo "warning: could not download Apple root certificates"
 USER node
 EXPOSE 8080
-HEALTHCHECK --interval=30s --timeout=5s CMD curl -fsS http://localhost:8080/health || exit 1
+HEALTHCHECK --interval=30s --timeout=5s CMD curl -fsS "http://localhost:${PORT:-8080}/health" || exit 1
 CMD ["node", "dist/index.js"]

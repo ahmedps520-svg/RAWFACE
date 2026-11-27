@@ -9,7 +9,7 @@
 #   APPLE_TEAM_ID          10-character Team ID (developer.apple.com → Membership)
 #   APPLE_BUNDLE_ID        e.g. com.yourname.rawface (must match the App Store Connect app)
 #   RAWFACE_API_BASE_URL   your deployed backend, e.g. https://rawface-api.onrender.com
-#   RAWFACE_SUPPORT_EMAIL  support address shown in the app
+#   RAWFACE_SUPPORT_EMAIL  optional: support address shown in the app
 name: TestFlight
 
 on:
@@ -36,7 +36,7 @@ jobs:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
           missing=0
-          for name in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 TEAM_ID BUNDLE_ID API_BASE_URL SUPPORT_EMAIL; do
+          for name in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 TEAM_ID BUNDLE_ID API_BASE_URL; do
             if [ -z "${!name}" ]; then echo "::error::$name is not set (see the comment at the top of testflight.yml)"; missing=1; fi
           done
           case "$API_BASE_URL" in
@@ -65,7 +65,7 @@ jobs:
           cat > ios/Config/Local.xcconfig <<EOF
           RAWFACE_BUNDLE_ID = $BUNDLE_ID
           RAWFACE_DEVELOPMENT_TEAM = $TEAM_ID
-          RAWFACE_SUPPORT_EMAIL = $SUPPORT_EMAIL
+          RAWFACE_SUPPORT_EMAIL = ${SUPPORT_EMAIL:-support@example.com}
           RAWFACE_API_BASE_URL[config=Release] = https:/\$()/$HOST_AND_PATH
           CURRENT_PROJECT_VERSION = ${{ github.run_number }}
           EOF

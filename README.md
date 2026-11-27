@@ -240,7 +240,11 @@ Error codes the app handles specifically include `age_not_supported`, `consent_r
 
 ## Deployment
 
-- **Backend:** any container host with PostgreSQL works (Render, Fly.io, Railway, AWS, GCP). Build
+- **Backend on Render (included):** `render.yaml` is a Render Blueprint that creates a private
+  PostgreSQL database and the API in Frankfurt, with Render-generated secrets. After it deploys, set
+  `ANTHROPIC_API_KEY` and `APPLE_BUNDLE_ID` on the `rawface-api` service's Environment page; until then
+  `/health/ready` reports them as `not_configured`. Pushes to the configured branch redeploy automatically.
+- **Backend elsewhere:** any container host with PostgreSQL works (Fly.io, Railway, AWS, GCP). Build
   `backend/Dockerfile`, set the variables from `.env.example` (`NODE_ENV=production`,
   `DATABASE_SSL=require`, `TRUST_PROXY=true` behind a load balancer), keep `AUTH_DEV_LOGIN=false`, and
   expose HTTPS. Use a managed database with encryption at rest.

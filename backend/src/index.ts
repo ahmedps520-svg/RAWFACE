@@ -48,6 +48,12 @@ async function main(): Promise<void> {
     transactionVerifier,
   });
 
+  if (!config.anthropic.apiKey) {
+    app.log.warn("ANTHROPIC_API_KEY is not set: analyses return 503 ai_not_configured until it is.");
+  }
+  if (!config.apple.bundleId) {
+    app.log.warn("APPLE_BUNDLE_ID is not set: Sign in with Apple and purchases are unavailable until it is.");
+  }
   if (!transactionVerifier.configured) {
     app.log.warn(
       "StoreKit verification is not configured (missing Apple root certificates or APPLE_APP_APPLE_ID). Subscriptions cannot be verified.",

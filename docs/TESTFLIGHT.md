@@ -86,7 +86,7 @@ App Store Connect API key, so you never need a certificate on your own computer.
    - `APPLE_TEAM_ID`: your 10-character Team ID (developer.apple.com → Account → Membership)
    - `APPLE_BUNDLE_ID`: the bundle ID from step 1, e.g. `com.yourname.rawface`
    - `RAWFACE_API_BASE_URL`: your deployed backend, e.g. `https://rawface-api.onrender.com`
-   - `RAWFACE_SUPPORT_EMAIL`: your support email
+   - `RAWFACE_SUPPORT_EMAIL` (optional): your support email
 4. **Run it:** repository → Actions → **TestFlight** → *Run workflow*. It takes about 10–15 minutes.
    Each run uploads a new build number automatically.
 5. If it fails, open the run: the *Check configuration* step names any missing setting, and failed

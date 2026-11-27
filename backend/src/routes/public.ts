@@ -13,7 +13,12 @@ export async function publicRoutes(app: FastifyInstance, deps: AppDeps): Promise
   app.get("/health/ready", async (_request, reply) => {
     try {
       await pool.query("SELECT 1");
-      return { status: "ready", billing: transactionVerifier.configured ? "configured" : "not_configured" };
+      return {
+        status: "ready",
+        ai: config.anthropic.apiKey ? "configured" : "not_configured",
+        signInWithApple: config.apple.bundleId ? "configured" : "not_configured",
+        billing: transactionVerifier.configured ? "configured" : "not_configured",
+      };
     } catch {
       return reply.code(503).send({ status: "unavailable" });
     }

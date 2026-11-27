@@ -371,6 +371,27 @@ describe("account", () => {
   });
 });
 
+describe("partially configured deployment", () => {
+  it("starts without the Anthropic key or bundle id and reports them as not configured", async () => {
+    ctx = await createTestContext({ config: { ANTHROPIC_API_KEY: "", APPLE_BUNDLE_ID: "", AUTH_DEV_LOGIN: "true" } });
+    expect((await ctx.app.inject({ method: "GET", url: "/health/ready" })).json()).toMatchObject({
+      status: "ready",
+      ai: "not_configured",
+      signInWithApple: "not_configured",
+    });
+    const apple = await ctx.app.inject({ method: "POST", url: "/v1/auth/apple", payload: {} });
+    expect(apple.statusCode).toBe(503);
+    expect(apple.json().error.code).toBe("auth_not_configured");
+
+    const login = await ctx.app.inject({ method: "POST", url: "/v1/auth/dev", payload: {} });
+    const analysis = await analyze(ctx, login.json().accessToken);
+    expect(analysis.statusCode).toBe(503);
+    expect(analysis.json().error.code).toBe("ai_not_configured");
+    expect(await countRows(ctx, "SELECT count(*) FROM analysis_requests")).toBe(0);
+    expect(ctx.model.calls).toHaveLength(0);
+  });
+});
+
 describe("public endpoints", () => {
   it("serves configuration and legal pages", async () => {
     ctx = await createTestContext();

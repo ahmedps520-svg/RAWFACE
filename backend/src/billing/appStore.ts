@@ -86,7 +86,8 @@ export function createTransactionVerifier(options: {
   enableOnlineChecks?: boolean;
 }): TransactionVerifier {
   const verifiers = new Map<string, SignedDataVerifier>();
-  for (const name of options.allowedEnvironments) {
+  const environments = options.bundleId ? options.allowedEnvironments : [];
+  for (const name of environments) {
     const environment = ENVIRONMENTS[name];
     if (!environment) continue;
     const signed = environment === Environment.PRODUCTION || environment === Environment.SANDBOX;
