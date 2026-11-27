@@ -5,7 +5,7 @@
 #   ASC_KEY_ID      App Store Connect API key ID (Users and Access → Integrations → Team Keys, role Admin)
 #   ASC_ISSUER_ID   Issuer ID shown on the same page
 #   ASC_KEY_P8      Full contents of the downloaded AuthKey_XXXXXXXXXX.p8 file
-# Repository variables (same page → Variables):
+# Repository variables (same page → Variables; saving them as Secrets also works):
 #   APPLE_TEAM_ID          10-character Team ID (developer.apple.com → Membership)
 #   APPLE_BUNDLE_ID        optional: overrides RAWFACE_BUNDLE_ID in ios/Config/Shared.xcconfig (com.ahmed.rawface)
 #   RAWFACE_API_BASE_URL   optional: overrides the backend in ios/Config/Release.xcconfig (ForgeBase by default)
@@ -24,10 +24,11 @@ jobs:
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-      TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
-      BUNDLE_ID: ${{ vars.APPLE_BUNDLE_ID }}
-      API_BASE_URL: ${{ vars.RAWFACE_API_BASE_URL }}
-      SUPPORT_EMAIL: ${{ vars.RAWFACE_SUPPORT_EMAIL }}
+      # Accepted from Variables or Secrets, whichever it was saved under.
+      TEAM_ID: ${{ vars.APPLE_TEAM_ID || secrets.APPLE_TEAM_ID }}
+      BUNDLE_ID: ${{ vars.APPLE_BUNDLE_ID || secrets.APPLE_BUNDLE_ID }}
+      API_BASE_URL: ${{ vars.RAWFACE_API_BASE_URL || secrets.RAWFACE_API_BASE_URL }}
+      SUPPORT_EMAIL: ${{ vars.RAWFACE_SUPPORT_EMAIL || secrets.RAWFACE_SUPPORT_EMAIL }}
     steps:
       - uses: actions/checkout@v4
 
@@ -37,7 +38,7 @@ jobs:
         run: |
           missing=0
           for name in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 TEAM_ID; do
-            if [ -z "${!name}" ]; then echo "::error::$name is not set (see the comment at the top of testflight.yml)"; missing=1; fi
+            if [ -z "${!name}" ]; then echo "::error::$name is not set. Add it under Settings → Secrets and variables → Actions (see the top of testflight.yml)"; missing=1; fi
           done
           case "$API_BASE_URL" in
             ""|https://*) ;;
