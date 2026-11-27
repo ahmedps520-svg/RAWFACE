@@ -1,0 +1,5 @@
+// Copy to Local.xcconfig (git-ignored) and fill in.
+RAWFACE_BUNDLE_ID = com.yourcompany.rawface
+RAWFACE_DEVELOPMENT_TEAM = ABCDE12345
+RAWFACE_SUPPORT_EMAIL = support@yourdomain.com
+RAWFACE_API_BASE_URL[config=Release] = https:/$()/api.yourdomain.com

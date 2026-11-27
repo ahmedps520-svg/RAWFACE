@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>RAWFACEAPIBaseURL</key>
+	<string>$(RAWFACE_API_BASE_URL)</string>
+	<key>RAWFACESupportEmail</key>
+	<string>$(RAWFACE_SUPPORT_EMAIL)</string>
+	<key>RAWFACEProProductIDs</key>
+	<string>$(RAWFACE_PRO_PRODUCT_IDS)</string>
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+	</dict>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+</dict>
+</plist>

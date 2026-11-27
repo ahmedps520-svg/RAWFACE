@@ -1,0 +1,16 @@
+{
+  "error": {
+    "code": "image_rejected",
+    "message": "RAWFACE analyses one person at a time. Please use a photo with only you in it.",
+    "details": {
+      "issues": [
+        {
+          "type": "multiple_people",
+          "severity": "blocking",
+          "description": "Two people are visible."
+        }
+      ],
+      "retakeGuidance": "Use a photo with only you in it."
+    }
+  }
+}

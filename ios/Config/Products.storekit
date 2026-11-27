@@ -1,0 +1,86 @@
+{
+  "identifier" : "5C1E3A2B",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+
+  ],
+  "settings" : {
+    "_failTransactionsEnabled" : false,
+    "_locale" : "en_US",
+    "_storefront" : "USA",
+    "_storeKitErrors" : [
+
+    ]
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "21543001",
+      "localizations" : [
+
+      ],
+      "name" : "RAWFACE PRO",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "7.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "6743000001",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "Detailed analysis, extended guidance and session comparison.",
+              "displayName" : "RAWFACE PRO Monthly",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "rawface.pro.monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "RAWFACE PRO Monthly",
+          "subscriptionGroupID" : "21543001",
+          "type" : "RecurringSubscription"
+        },
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "49.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "6743000002",
+          "introductoryOffer" : {
+            "internalID" : "6743000003",
+            "paymentMode" : "free",
+            "subscriptionPeriod" : "P1W"
+          },
+          "localizations" : [
+            {
+              "description" : "Detailed analysis, extended guidance and session comparison.",
+              "displayName" : "RAWFACE PRO Yearly",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "rawface.pro.yearly",
+          "recurringSubscriptionPeriod" : "P1Y",
+          "referenceName" : "RAWFACE PRO Yearly",
+          "subscriptionGroupID" : "21543001",
+          "type" : "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}

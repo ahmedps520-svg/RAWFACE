@@ -1,0 +1,461 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXContainerItemProxy section */
+		852281FB438E853A68C5AD1B /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E5267250F33376E09A08A39C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C5484C1F8CA5235C77692E0C;
+			remoteInfo = RAWFACE;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		019E43D179C6466827D7A4B6 /* RAWFACE.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = RAWFACE.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		65AE83733A62F252D2087761 /* RAWFACETests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RAWFACETests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		2B67708286B52C21A7875C8A /* Shared.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Shared.xcconfig; sourceTree = "<group>"; };
+		6009F6B02031946F5239E68E /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
+		59030EA7A6CCF79BC6626557 /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
+		28DC78F9C5D3BA0CC28BF562 /* Local.xcconfig.example */ = {isa = PBXFileReference; lastKnownFileType = text; path = Local.xcconfig.example; sourceTree = "<group>"; };
+		EA031B9DEA9BD3385403EAC5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		6DEAE4B8B1F8B47D4EC5516E /* RAWFACE.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = RAWFACE.entitlements; sourceTree = "<group>"; };
+		B1F082A0D56172AA3BEFFDBC /* Products.storekit */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Products.storekit; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		A0FB02E01D2025A96DDBBD8A /* RAWFACE */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = RAWFACE;
+			sourceTree = "<group>";
+		};
+		0642818811DF49C52B0C346B /* RAWFACETests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = RAWFACETests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		819B57494329B5986284F49B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B4BD698FD738E4C011287AC2 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		CA2B7CEF62C9EB6F8726D980 = {
+			isa = PBXGroup;
+			children = (
+				B36A85D2108AD94225275DB2 /* Config */,
+				A0FB02E01D2025A96DDBBD8A /* RAWFACE */,
+				0642818811DF49C52B0C346B /* RAWFACETests */,
+				1DA9482372B2B6C15DBB2A70 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		B36A85D2108AD94225275DB2 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				2B67708286B52C21A7875C8A /* Shared.xcconfig */,
+				6009F6B02031946F5239E68E /* Debug.xcconfig */,
+				59030EA7A6CCF79BC6626557 /* Release.xcconfig */,
+				28DC78F9C5D3BA0CC28BF562 /* Local.xcconfig.example */,
+				EA031B9DEA9BD3385403EAC5 /* Info.plist */,
+				6DEAE4B8B1F8B47D4EC5516E /* RAWFACE.entitlements */,
+				B1F082A0D56172AA3BEFFDBC /* Products.storekit */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		1DA9482372B2B6C15DBB2A70 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				019E43D179C6466827D7A4B6 /* RAWFACE.app */,
+				65AE83733A62F252D2087761 /* RAWFACETests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		C5484C1F8CA5235C77692E0C /* RAWFACE */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E749B67616CBE8C2BDC98392 /* Build configuration list for PBXNativeTarget "RAWFACE" */;
+			buildPhases = (
+				98FE80923C3A834055E9701C /* Sources */,
+				819B57494329B5986284F49B /* Frameworks */,
+				081B34A8364B032642BEA8A8 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A0FB02E01D2025A96DDBBD8A /* RAWFACE */,
+			);
+			name = RAWFACE;
+			packageProductDependencies = (
+			);
+			productName = RAWFACE;
+			productReference = 019E43D179C6466827D7A4B6 /* RAWFACE.app */;
+			productType = "com.apple.product-type.application";
+		};
+		FBC0AF43F7E7C24D2EB15505 /* RAWFACETests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C70198DEBCCC032AAA2B5284 /* Build configuration list for PBXNativeTarget "RAWFACETests" */;
+			buildPhases = (
+				C78C6F873639255DAC476474 /* Sources */,
+				B4BD698FD738E4C011287AC2 /* Frameworks */,
+				2E5C85CFCC9A4C19D60E4324 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A183C49610D65F4EDEA1FADA /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				0642818811DF49C52B0C346B /* RAWFACETests */,
+			);
+			name = RAWFACETests;
+			packageProductDependencies = (
+			);
+			productName = RAWFACETests;
+			productReference = 65AE83733A62F252D2087761 /* RAWFACETests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		E5267250F33376E09A08A39C /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					C5484C1F8CA5235C77692E0C = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					FBC0AF43F7E7C24D2EB15505 = {
+						CreatedOnToolsVersion = 16.0;
+						TestTargetID = C5484C1F8CA5235C77692E0C;
+					};
+				};
+			};
+			buildConfigurationList = D8DB547C53C807BFC222379B /* Build configuration list for PBXProject "RAWFACE" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = CA2B7CEF62C9EB6F8726D980;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 1DA9482372B2B6C15DBB2A70 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				C5484C1F8CA5235C77692E0C /* RAWFACE */,
+				FBC0AF43F7E7C24D2EB15505 /* RAWFACETests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		081B34A8364B032642BEA8A8 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		2E5C85CFCC9A4C19D60E4324 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		98FE80923C3A834055E9701C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C78C6F873639255DAC476474 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A183C49610D65F4EDEA1FADA /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C5484C1F8CA5235C77692E0C /* RAWFACE */;
+			targetProxy = 852281FB438E853A68C5AD1B /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		256DC087417CB1B9C8AB0559 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		0AAFCED9284D0EB50B91F812 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 6.0;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		26A70C4D112CBCFECD0C41D5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 6009F6B02031946F5239E68E /* Debug.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/RAWFACE.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = "$(RAWFACE_DEVELOPMENT_TEAM)";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = RAWFACE;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
+				INFOPLIST_KEY_NSCameraUsageDescription = "RAWFACE uses the camera so you can take a photo of your face for analysis. Photos are not saved unless you choose to.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UIStatusBarStyle = UIStatusBarStyleLightContent;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(RAWFACE_BUNDLE_ID)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		9A297EF547455982CC458B93 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 59030EA7A6CCF79BC6626557 /* Release.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/RAWFACE.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = "$(RAWFACE_DEVELOPMENT_TEAM)";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = RAWFACE;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
+				INFOPLIST_KEY_NSCameraUsageDescription = "RAWFACE uses the camera so you can take a photo of your face for analysis. Photos are not saved unless you choose to.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UIStatusBarStyle = UIStatusBarStyleLightContent;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(RAWFACE_BUNDLE_ID)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		F3C1A6CD0724232BB1147709 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 6009F6B02031946F5239E68E /* Debug.xcconfig */;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = "$(RAWFACE_DEVELOPMENT_TEAM)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(RAWFACE_BUNDLE_ID).tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/RAWFACE.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/RAWFACE";
+			};
+			name = Debug;
+		};
+		A41FD39E5FA6FD33F7A58D59 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 59030EA7A6CCF79BC6626557 /* Release.xcconfig */;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = "$(RAWFACE_DEVELOPMENT_TEAM)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(RAWFACE_BUNDLE_ID).tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/RAWFACE.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/RAWFACE";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		D8DB547C53C807BFC222379B /* Build configuration list for PBXProject "RAWFACE" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				256DC087417CB1B9C8AB0559 /* Debug */,
+				0AAFCED9284D0EB50B91F812 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E749B67616CBE8C2BDC98392 /* Build configuration list for PBXNativeTarget "RAWFACE" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				26A70C4D112CBCFECD0C41D5 /* Debug */,
+				9A297EF547455982CC458B93 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C70198DEBCCC032AAA2B5284 /* Build configuration list for PBXNativeTarget "RAWFACETests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F3C1A6CD0724232BB1147709 /* Debug */,
+				A41FD39E5FA6FD33F7A58D59 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = E5267250F33376E09A08A39C /* Project object */;
+}

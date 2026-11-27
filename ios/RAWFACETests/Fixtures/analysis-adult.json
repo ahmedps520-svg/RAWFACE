@@ -1,0 +1,116 @@
+{
+  "id": "8d0f6c1e-6a52-4f87-9a0e-2b1f3f6f9a11",
+  "createdAt": "2026-11-27T10:15:30.123Z",
+  "promptVersion": "2026-11-27.1",
+  "model": "claude-opus-5-5",
+  "ageGroup": "adult",
+  "ageGroupLabel": "Adult analysis",
+  "depth": "standard",
+  "presentationIndex": 71,
+  "scores": [
+    {
+      "key": "lighting",
+      "label": "Lighting",
+      "description": "How evenly and flatteringly the face is lit.",
+      "score": 54,
+      "rationale": "Overhead light casts shadows under the brow line."
+    },
+    {
+      "key": "image_clarity",
+      "label": "Image clarity",
+      "description": "Focus, sharpness, resolution and noise.",
+      "score": 81,
+      "rationale": "Eyes are in focus with mild noise in the background."
+    },
+    {
+      "key": "composition",
+      "label": "Composition",
+      "description": "Framing, camera angle, lens distance and background.",
+      "score": 72,
+      "rationale": "Slightly low camera angle and a busy background."
+    },
+    {
+      "key": "grooming",
+      "label": "Grooming presentation",
+      "description": "Visible upkeep of hair, facial hair, eyebrows and skin presentation.",
+      "score": 77,
+      "rationale": "Clean edges on the haircut; brows are tidy."
+    }
+  ],
+  "headline": "Strong grooming let down by flat overhead light.",
+  "overview": "Your hair and brows look deliberate. The light from above leaves your eyes in shadow.",
+  "overallAssessment": "In my opinion the fastest win is the lighting: face a window and the photo improves immediately.",
+  "imageCheck": {
+    "verdict": "analyzable",
+    "issues": [],
+    "retakeGuidance": ""
+  },
+  "observations": [
+    {
+      "area": "symmetry",
+      "label": "Symmetry (visual observation)",
+      "observation": "The head tilt makes the left side look lower.",
+      "suggestion": "Level the camera."
+    },
+    {
+      "area": "expression",
+      "label": "Expression",
+      "observation": "The expression reads as tense.",
+      "suggestion": "Relax the jaw before the shot."
+    }
+  ],
+  "strengths": [
+    {
+      "title": "Well-kept haircut",
+      "detail": "The fade is clean and recent."
+    }
+  ],
+  "improvements": [
+    {
+      "title": "Fix the light",
+      "detail": "Face a window at eye level.",
+      "priority": "high",
+      "category": "photography"
+    }
+  ],
+  "hairstyle": {
+    "currentAssessment": "A short textured crop that suits your hair density.",
+    "suggestions": [
+      {
+        "name": "Textured crop with low taper",
+        "rationale": "Keeps volume on top.",
+        "howToAsk": "Ask for a low taper and point-cut top.",
+        "maintenance": "medium"
+      }
+    ]
+  },
+  "grooming": [
+    {
+      "area": "Brows",
+      "recommendation": "Keep tidying stray hairs between the brows."
+    }
+  ],
+  "skincare": [
+    {
+      "recommendation": "Use a light moisturiser with SPF in the morning.",
+      "why": "The forehead shows some shine."
+    }
+  ],
+  "photography": [
+    {
+      "tip": "Hold the camera at eye level, arm's length or further.",
+      "why": "Avoids lens distortion."
+    }
+  ],
+  "actionPlan": [
+    {
+      "timeframe": "today",
+      "action": "Retake the photo facing a window."
+    }
+  ],
+  "safeguards": {
+    "minorSafeguardsApplied": false,
+    "itemsRemoved": 0
+  },
+  "disclaimer": "This is an AI opinion based on a single photo. Scores describe photo quality and visible presentation, not attractiveness, and are not objective measurements of you or your worth."
+}

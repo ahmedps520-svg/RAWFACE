@@ -103,7 +103,16 @@ describe("analysis pipeline", () => {
     expect(body.presentationIndex).toBe(71);
     expect(body.scores.map((s: { key: string }) => s.key)).toEqual(["lighting", "image_clarity", "composition", "grooming"]);
     expect(body.disclaimer).toMatch(/AI opinion/);
-    expect(response.body).not.toContain("37");
+    // The exact age must not appear anywhere in the response, as a key or as a value.
+    const numbers: number[] = [];
+    const keys: string[] = [];
+    JSON.parse(response.body, function (key, value) {
+      keys.push(key);
+      if (typeof value === "number") numbers.push(value);
+      return value;
+    });
+    expect(keys).not.toContain("age");
+    expect(numbers).not.toContain(37);
     expect(ctx.model.calls[0]!.policy.age).toBe(37);
 
     const row = (await ctx.pool.query("SELECT * FROM analysis_requests")).rows[0];
