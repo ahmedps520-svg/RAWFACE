@@ -28,7 +28,7 @@ never ships in the app**.
 | `backend/migrations/` | PostgreSQL schema |
 | `docker-compose.yml` | Local Postgres + API |
 | `docs/TESTFLIGHT.md` | Step-by-step TestFlight deployment |
-| `.github/workflows/` | CI: backend tests on Postgres; iOS build + tests on a macOS simulator |
+| `.github/workflows/` | CI: backend tests on Postgres; iOS build + tests on a simulator; one-click TestFlight upload |
 
 ---
 
@@ -102,7 +102,10 @@ humiliating language, and using age to infer anything beyond tailoring recommend
 
 ### Requirements
 
-- macOS with **Xcode 16 or newer** (iOS 18 SDK, Swift 6)
+- **No Mac?** The backend runs on Windows, Linux or macOS, and the iOS app is built, tested and
+  uploaded to TestFlight by GitHub Actions. Follow [docs/TESTFLIGHT.md](docs/TESTFLIGHT.md) (option A)
+  and test on your iPhone. Section 2 below is only for people with a Mac.
+- For local iOS development: macOS with **Xcode 16 or newer** (iOS 18 SDK, Swift 6)
 - Node.js **22+**
 - PostgreSQL **14+** (or Docker)
 - An Anthropic API key (console.anthropic.com → API Keys)
@@ -150,7 +153,7 @@ For StoreKit verification, download Apple's root certificates once:
 ./scripts/fetch-apple-root-cas.sh
 ```
 
-### 2. iOS app
+### 2. iOS app (Mac only; otherwise use the GitHub Actions workflows)
 
 1. Copy `ios/Config/Local.xcconfig.example` to `ios/Config/Local.xcconfig` and set
    `RAWFACE_BUNDLE_ID` and `RAWFACE_DEVELOPMENT_TEAM` (your 10-character Team ID).

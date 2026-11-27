@@ -1,11 +1,14 @@
 # TestFlight deployment
 
 This walks through shipping RAWFACE to TestFlight: Apple Developer setup, the production backend,
-App Store Connect (including the PRO subscription), and archiving the build.
+App Store Connect (including the PRO subscription), and building the app. **A Mac is not required:**
+everything except the build happens in a web browser, and the build runs on GitHub Actions
+(step 4, option A). You test the app on your iPhone with Apple's TestFlight app.
 
 ## 1. Apple Developer account
 
-You need a paid Apple Developer Program membership.
+You need a paid Apple Developer Program membership. You can enrol at developer.apple.com or in the
+Apple Developer app on an iPhone.
 
 1. **Identifier:** Certificates, Identifiers & Profiles → Identifiers → **+** → App IDs → App.
    Bundle ID: the value you will use for `RAWFACE_BUNDLE_ID` (for example `com.yourcompany.rawface`).
@@ -42,8 +45,8 @@ which points at your production API.
 
 3. Verify: `curl https://api.yourdomain.com/health/ready` returns `"billing":"configured"`, and
    `https://api.yourdomain.com/legal/privacy` renders.
-4. Run one real analysis against production data stores from your machine:
-   `DATABASE_URL=... ANTHROPIC_API_KEY=... npm run smoke -- selfie.jpg --age 30`.
+4. Run one real analysis against production data stores from any computer with Node.js 22
+   (Windows, Linux or macOS): `DATABASE_URL=... ANTHROPIC_API_KEY=... npm run smoke -- selfie.jpg --age 30`.
 
 ## 3. App Store Connect
 
@@ -64,7 +67,35 @@ which points at your production API.
 6. **Age rating:** answer the questionnaire honestly; RAWFACE has no user-generated content shared
    with others. The app itself requires users to be 13 or older.
 
-## 4. Configure and archive the app
+## 4. Build and upload
+
+### Option A: no Mac (GitHub Actions) — recommended if you don't own a Mac
+
+GitHub's macOS machines run Xcode for you. Apple signs the build in the cloud using an
+App Store Connect API key, so you never need a certificate on your own computer.
+
+1. **Create an App Store Connect API key** (browser): App Store Connect → Users and Access →
+   Integrations → App Store Connect API → Team Keys → **+**. Name it `GitHub`, access **Admin**
+   (cloud signing needs it). Download the `.p8` file (only downloadable once) and note the
+   **Key ID** and the **Issuer ID** shown above the list.
+2. **Add GitHub secrets** (repository → Settings → Secrets and variables → Actions → *Secrets*):
+   - `ASC_KEY_ID`: the Key ID
+   - `ASC_ISSUER_ID`: the Issuer ID
+   - `ASC_KEY_P8`: open the `.p8` file in a text editor (Notepad works) and paste its entire contents
+3. **Add GitHub variables** (same page → *Variables*):
+   - `APPLE_TEAM_ID`: your 10-character Team ID (developer.apple.com → Account → Membership)
+   - `APPLE_BUNDLE_ID`: the bundle ID from step 1, e.g. `com.yourname.rawface`
+   - `RAWFACE_API_BASE_URL`: your deployed backend, e.g. `https://rawface-api.onrender.com`
+   - `RAWFACE_SUPPORT_EMAIL`: your support email
+4. **Run it:** repository → Actions → **TestFlight** → *Run workflow*. It takes about 10–15 minutes.
+   Each run uploads a new build number automatically.
+5. If it fails, open the run: the *Check configuration* step names any missing setting, and failed
+   runs attach `archive.log` / `export.log`.
+
+The other workflows keep working without a Mac too: **iOS** compiles the app and runs its tests on
+a simulator on every push, and **Backend** runs the server tests.
+
+### Option B: with a Mac and Xcode
 
 1. Create `ios/Config/Local.xcconfig`:
 
@@ -80,24 +111,9 @@ which points at your production API.
    In-App Purchase.
 3. Bump `CURRENT_PROJECT_VERSION` in `ios/Config/Shared.xcconfig` for every upload (and
    `MARKETING_VERSION` for each release).
-4. Select **Any iOS Device (arm64)**, then **Product → Archive**.
-5. In the Organizer: **Distribute App → App Store Connect → Upload**. Export compliance is pre-answered
+4. Select **Any iOS Device (arm64)**, then **Product → Archive**, and in the Organizer choose
+   **Distribute App → App Store Connect → Upload**. Export compliance is pre-answered
    (`ITSAppUsesNonExemptEncryption = NO`: the app only uses standard HTTPS).
-
-Command-line alternative:
-
-```bash
-cd ios
-xcodebuild -project RAWFACE.xcodeproj -scheme RAWFACE -configuration Release \
-  -destination 'generic/platform=iOS' -archivePath build/RAWFACE.xcarchive archive
-```
-
-```bash
-xcodebuild -exportArchive -archivePath build/RAWFACE.xcarchive \
-  -exportOptionsPlist ExportOptions.plist -exportPath build/export
-```
-
-where `ExportOptions.plist` contains `method` = `app-store-connect` and your `teamID`.
 
 ## 5. TestFlight
 

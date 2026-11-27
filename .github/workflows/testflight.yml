@@ -1,0 +1,118 @@
+# Builds, signs and uploads RAWFACE to TestFlight from GitHub's macOS machines. No Mac needed.
+# Run it from GitHub: Actions → TestFlight → Run workflow.
+#
+# Repository secrets (Settings → Secrets and variables → Actions → Secrets):
+#   ASC_KEY_ID      App Store Connect API key ID (Users and Access → Integrations → Team Keys, role Admin)
+#   ASC_ISSUER_ID   Issuer ID shown on the same page
+#   ASC_KEY_P8      Full contents of the downloaded AuthKey_XXXXXXXXXX.p8 file
+# Repository variables (same page → Variables):
+#   APPLE_TEAM_ID          10-character Team ID (developer.apple.com → Membership)
+#   APPLE_BUNDLE_ID        e.g. com.yourname.rawface (must match the App Store Connect app)
+#   RAWFACE_API_BASE_URL   your deployed backend, e.g. https://rawface-api.onrender.com
+#   RAWFACE_SUPPORT_EMAIL  support address shown in the app
+name: TestFlight
+
+on:
+  workflow_dispatch:
+
+concurrency: testflight
+
+jobs:
+  upload:
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+      BUNDLE_ID: ${{ vars.APPLE_BUNDLE_ID }}
+      API_BASE_URL: ${{ vars.RAWFACE_API_BASE_URL }}
+      SUPPORT_EMAIL: ${{ vars.RAWFACE_SUPPORT_EMAIL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check configuration
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          missing=0
+          for name in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 TEAM_ID BUNDLE_ID API_BASE_URL SUPPORT_EMAIL; do
+            if [ -z "${!name}" ]; then echo "::error::$name is not set (see the comment at the top of testflight.yml)"; missing=1; fi
+          done
+          case "$API_BASE_URL" in
+            https://*) ;;
+            *) echo "::error::RAWFACE_API_BASE_URL must start with https://"; missing=1 ;;
+          esac
+          exit $missing
+
+      - name: Select newest Xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          xcodebuild -version
+
+      - name: Install App Store Connect API key
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
+          echo "ASC_KEY_PATH=$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8" >> "$GITHUB_ENV"
+
+      - name: Configure build
+        run: |
+          HOST_AND_PATH="${API_BASE_URL#https://}"
+          HOST_AND_PATH="${HOST_AND_PATH%/}"
+          cat > ios/Config/Local.xcconfig <<EOF
+          RAWFACE_BUNDLE_ID = $BUNDLE_ID
+          RAWFACE_DEVELOPMENT_TEAM = $TEAM_ID
+          RAWFACE_SUPPORT_EMAIL = $SUPPORT_EMAIL
+          RAWFACE_API_BASE_URL[config=Release] = https:/\$()/$HOST_AND_PATH
+          CURRENT_PROJECT_VERSION = ${{ github.run_number }}
+          EOF
+          cat ios/Config/Local.xcconfig
+          cp ios/ExportOptions.plist "$RUNNER_TEMP/ExportOptions.plist"
+          /usr/libexec/PlistBuddy -c "Set :teamID $TEAM_ID" "$RUNNER_TEMP/ExportOptions.plist"
+
+      - name: Archive (cloud signing)
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project ios/RAWFACE.xcodeproj \
+            -scheme RAWFACE \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/RAWFACE.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            | tee "$RUNNER_TEMP/archive.log" | grep -E "error:|\*\* ARCHIVE" || true
+          grep -q "\*\* ARCHIVE SUCCEEDED \*\*" "$RUNNER_TEMP/archive.log"
+
+      - name: Upload to App Store Connect
+        run: |
+          set -o pipefail
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/RAWFACE.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            | tee "$RUNNER_TEMP/export.log" | grep -E "error:|Upload|EXPORT" || true
+          grep -q "\*\* EXPORT SUCCEEDED \*\*" "$RUNNER_TEMP/export.log"
+          echo "Uploaded build ${{ github.run_number }}. It appears in App Store Connect → TestFlight after processing (10-30 min)."
+
+      - name: Remove API key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys" ios/Config/Local.xcconfig
+
+      - name: Upload logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: testflight-logs
+          path: |
+            ${{ runner.temp }}/archive.log
+            ${{ runner.temp }}/export.log
