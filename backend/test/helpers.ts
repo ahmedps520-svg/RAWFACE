@@ -92,6 +92,7 @@ export function sampleOutput(overrides: Partial<AnalysisOutput> = {}): AnalysisO
         skin: { score: 58, rationale: "Some shine and uneven tone on the forehead." },
         facial_definition: { score: 55, rationale: "The jawline is soft and the cheekbones read flat in this light." },
         eye_area: { score: 68, rationale: "Clear eyes and tidy brows." },
+        grooming: { score: 77, rationale: "Clean edges on the haircut; brows are tidy." },
       },
     },
     headline: "Strong grooming let down by flat overhead light.",
@@ -125,7 +126,10 @@ export function sampleOutput(overrides: Partial<AnalysisOutput> = {}): AnalysisO
   };
 }
 
-/** The same analysis in the compact shape Claude returns (see `toAnalysisOutput`). */
+/**
+ * The same analysis in the compact shape Claude returns (see `toAnalysisOutput`): looks entries
+ * only when it has an appearance block (adults), photo and grooming scores otherwise (under 18).
+ */
 export function sampleModelOutput(source: AnalysisOutput = sampleOutput()): ModelOutput {
   const { appearance } = source;
   const looks = appearance
@@ -141,7 +145,7 @@ export function sampleModelOutput(source: AnalysisOutput = sampleOutput()): Mode
     headline: source.headline,
     overview: source.overview,
     overall_assessment: source.overall_assessment,
-    scores: [...Object.entries(source.scores).map(([key, value]) => ({ key, ...value })), ...looks],
+    scores: appearance ? looks : Object.entries(source.scores).map(([key, value]) => ({ key, ...value })),
     ...(appearance ? { looks_confidence: appearance.confidence } : {}),
     observations: source.observations,
     findings: [

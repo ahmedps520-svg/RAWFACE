@@ -34,13 +34,14 @@ const APPEARANCE_LABELS: Record<AppearanceKey, { label: string; description: str
   skin: { label: "Skin", description: "Visible clarity, texture and evenness." },
   facial_definition: { label: "Definition", description: "Jawline, cheekbones and overall structure." },
   eye_area: { label: "Eye area", description: "Eyes, brows and the area around them." },
+  grooming: { label: "Grooming", description: "Upkeep of hair, facial hair, brows and visible skin." },
 };
 
 export const ANALYSIS_DISCLAIMER =
   "This is an AI opinion based on a single photo. Scores describe photo quality and visible presentation, not attractiveness, and are not objective measurements of you or your worth.";
 
 export const LOOKS_DISCLAIMER =
-  "Your looks score is an AI's subjective opinion of one photo, not an objective measurement and not a judgement of your worth. Photo quality is scored separately and does not change it.";
+  "Your looks score is an AI's subjective opinion of one photo, not an objective measurement and not a judgement of your worth.";
 
 /** Public API shape returned to the iOS app. Never includes the user's exact age. */
 export interface AnalysisResponse {
@@ -51,6 +52,7 @@ export interface AnalysisResponse {
   ageGroup: AgePolicy["group"];
   ageGroupLabel: string;
   depth: AnalysisDepth;
+  /** Under 18: average of the photo and grooming scores. Adults: the looks score. */
   presentationIndex: number;
   /** The number shown largest: the looks score for adults, the presentation score for teens. */
   mainScore: { kind: "looks" | "presentation"; label: string; score: number; caption: string };
@@ -61,6 +63,7 @@ export interface AnalysisResponse {
     confidence: "high" | "medium" | "low";
     dimensions: { key: AppearanceKey; label: string; description: string; score: number; rationale: string }[];
   } | null;
+  /** Photo and grooming scores. Empty for adults with a looks score: everything they see is about looks. */
   scores: { key: ScoreKey; label: string; description: string; score: number; rationale: string }[];
   headline: string;
   overview: string;
@@ -85,13 +88,22 @@ export interface AnalysisResponse {
   disclaimer: string;
 }
 
+const presentKeys = (output: AnalysisOutput) => SCORE_KEYS.filter((key) => output.scores[key] !== undefined);
+
 /**
- * The presentation index is a deterministic average of the four presentation scores.
- * It summarises photo and grooming quality; it is not an attractiveness rating.
+ * Under 18, the presentation index is a deterministic average of the photo and grooming scores;
+ * it is not an attractiveness rating. Adults have no photo scores, so it is their looks score.
  */
 export function presentationIndex(output: AnalysisOutput): number {
-  const values = SCORE_KEYS.map((key) => output.scores[key].score);
+  if (output.appearance) return output.appearance.overall.score;
+  const values = presentKeys(output).map((key) => output.scores[key]!.score);
+  if (values.length === 0) return 0;
   return Math.round(values.reduce((sum, value) => sum + value, 0) / values.length);
+}
+
+function presentationCaption(keys: ScoreKey[]): string {
+  if (keys.length === SCORE_KEYS.length) return "Average of lighting, clarity, composition and grooming.";
+  return `Based on ${keys.map((key) => SCORE_LABELS[key].toLowerCase()).join(" and ") || "this photo"}.`;
 }
 
 export function presentAnalysis(args: {
@@ -121,13 +133,13 @@ export function presentAnalysis(args: {
           kind: "looks",
           label: "Looks score",
           score: appearance.overall.score,
-          caption: "AI opinion of your facial attractiveness. Photo quality is scored separately.",
+          caption: "AI opinion of your facial attractiveness.",
         }
       : {
           kind: "presentation",
           label: "Presentation score",
           score: index,
-          caption: "Average of lighting, clarity, composition and grooming.",
+          caption: presentationCaption(presentKeys(output)),
         },
     appearance: appearance
       ? {
@@ -142,13 +154,15 @@ export function presentAnalysis(args: {
           })),
         }
       : null,
-    scores: SCORE_KEYS.map((key) => ({
-      key,
-      label: SCORE_LABELS[key],
-      description: SCORE_DESCRIPTIONS[key],
-      score: output.scores[key].score,
-      rationale: output.scores[key].rationale,
-    })),
+    scores: appearance
+      ? []
+      : presentKeys(output).map((key) => ({
+          key,
+          label: SCORE_LABELS[key],
+          description: SCORE_DESCRIPTIONS[key],
+          score: output.scores[key]!.score,
+          rationale: output.scores[key]!.rationale,
+        })),
     headline: output.headline,
     overview: output.overview,
     overallAssessment: output.overall_assessment,

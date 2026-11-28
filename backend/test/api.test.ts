@@ -102,8 +102,8 @@ describe("analysis pipeline", () => {
     const body = response.json();
     expect(body.ageGroup).toBe("adult");
     expect(body.ageGroupLabel).toBe("Adult analysis");
-    expect(body.presentationIndex).toBe(71);
-    // Adults: the main number is the looks score; photo quality is reported separately.
+    // Adults: every score is about looks. No photo-quality scores at all.
+    expect(body.presentationIndex).toBe(64);
     expect(body.mainScore).toMatchObject({ kind: "looks", score: 64 });
     expect(body.appearance.potential.score).toBe(72);
     expect(body.appearance.dimensions.map((d: { key: string }) => d.key)).toEqual([
@@ -112,8 +112,9 @@ describe("analysis pipeline", () => {
       "skin",
       "facial_definition",
       "eye_area",
+      "grooming",
     ]);
-    expect(body.scores.map((s: { key: string }) => s.key)).toEqual(["lighting", "image_clarity", "composition", "grooming"]);
+    expect(body.scores).toEqual([]);
     expect(body.disclaimer).toMatch(/subjective opinion/);
     // The exact age must not appear anywhere in the response, as a key or as a value.
     const numbers: number[] = [];
@@ -174,8 +175,19 @@ describe("analysis pipeline", () => {
     expect(model.calls[0]!.policy.isMinor).toBe(true);
   });
 
+  it("removes a violating sentence without regenerating the analysis", async () => {
+    const model = new StubModel([sampleOutput({ headline: "You look better than most people." })]);
+    ctx = await createTestContext({ model });
+    const { accessToken } = await signIn(ctx);
+    const response = await analyze(ctx, accessToken);
+    expect(response.statusCode).toBe(200);
+    expect(model.calls).toHaveLength(1);
+    // The headline falls back to the first summary sentence.
+    expect(response.json().headline).toBe("Your hair and brows look deliberate.");
+  });
+
   it("regenerates once when required text violates the policy, then succeeds", async () => {
-    const model = new StubModel([sampleOutput({ headline: "You look better than most people." }), sampleOutput()]);
+    const model = new StubModel([sampleOutput({ overview: "You look better than most people." }), sampleOutput()]);
     ctx = await createTestContext({ model });
     const { accessToken } = await signIn(ctx);
     const response = await analyze(ctx, accessToken);
@@ -187,11 +199,11 @@ describe("analysis pipeline", () => {
   });
 
   it("respects the request deadline: bounded Claude timeout and no late retry", async () => {
-    const model = new StubModel([sampleOutput({ headline: "You look better than most people." }), sampleOutput()]);
+    const model = new StubModel([sampleOutput({ overview: "You look better than most people." }), sampleOutput()]);
     ctx = await createTestContext({ model, config: { ANALYSIS_DEADLINE_MS: "20000" } });
     const { accessToken } = await signIn(ctx);
     const response = await analyze(ctx, accessToken);
-    // 20 s leaves less than the 35 s retry budget, so the violating first attempt is blocked, not retried.
+    // 20 s leaves less than the 55 s retry budget, so the violating first attempt is blocked, not retried.
     expect(response.statusCode).toBe(502);
     expect(response.json().error.code).toBe("analysis_unavailable");
     expect(model.calls).toHaveLength(1);

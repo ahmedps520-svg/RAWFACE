@@ -14,13 +14,13 @@ struct ContractTests {
         #expect(result.ageGroup == .adult)
         #expect(result.ageGroupLabel == "Adult analysis")
         #expect(result.depth == .standard)
-        #expect(result.scores.map(\.key) == [.lighting, .imageClarity, .composition, .grooming])
-        #expect(result.presentationIndex == 71)
-        // Adults: the headline number is the AI looks score, separate from photo quality.
+        // Adults: every score is about looks; there are no photo-quality scores.
+        #expect(result.scores.isEmpty)
         #expect(result.isLooksScore)
         #expect(result.displayScore == 64)
+        #expect(result.presentationIndex == 64)
         #expect(result.appearance?.potential.score == 72)
-        #expect(result.appearance?.dimensions.map(\.key) == ["facial_harmony", "symmetry", "skin", "facial_definition", "eye_area"])
+        #expect(result.appearance?.dimensions.map(\.key) == ["facial_harmony", "symmetry", "skin", "facial_definition", "eye_area", "grooming"])
         #expect(result.improvements.first?.priority == .high)
         #expect(result.actionPlan.first?.timeframe == .today)
         #expect(result.safeguards.minorSafeguardsApplied == false)
@@ -39,6 +39,8 @@ struct ContractTests {
         #expect(result.appearance == nil)
         #expect(!result.isLooksScore)
         #expect(result.displayScore == result.presentationIndex)
+        #expect(result.scores.map(\.key) == [.lighting, .imageClarity, .composition, .grooming])
+        #expect(result.presentationIndex == 71)
     }
 
     @Test func roundTripsThroughLocalStorageEncoding() throws {

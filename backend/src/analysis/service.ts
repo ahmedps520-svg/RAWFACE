@@ -36,7 +36,7 @@ const EMPTY_USAGE: AnalysisUsage = {
 /** Maximum model calls per analysis: the first attempt plus one policy-corrective retry. */
 const MAX_ATTEMPTS = 2;
 /** With a request deadline, a corrective retry only starts if at least this much time is left. */
-const MIN_RETRY_BUDGET_MS = 35_000;
+const MIN_RETRY_BUDGET_MS = 55_000;
 /** Time kept back from the deadline for recording the outcome and writing the response. */
 const DEADLINE_MARGIN_MS = 3_000;
 

@@ -1,8 +1,8 @@
 import Charts
 import SwiftUI
 
-/// The analysis dashboard. Every subjective section is labelled as an AI opinion; numbers are only
-/// used for the four clearly defined presentation dimensions.
+/// The analysis dashboard. Every subjective section is labelled as an AI opinion. Adults see the
+/// looks score and its breakdown; teens never get a looks score and see photo and grooming scores.
 struct ResultsView: View {
     let result: AnalysisResult
     let photo: UIImage?
@@ -26,7 +26,8 @@ struct ResultsView: View {
     private func isVisible(_ section: ResultSection) -> Bool {
         switch section {
         case .looks: result.appearance != nil
-        case .scores, .opinion, .hairstyle: true
+        case .scores: !result.scores.isEmpty
+        case .opinion, .hairstyle: true
         case .strengths: !result.strengths.isEmpty
         case .improvements: !result.improvements.isEmpty
         case .observations: !result.observations.isEmpty
@@ -49,7 +50,7 @@ struct ResultsView: View {
                 hero
                 if let saveError { ErrorPanel(title: "Not saved", message: saveError) }
                 if let appearance = result.appearance { looksSection(appearance) }
-                scoresSection
+                if !result.scores.isEmpty { scoresSection }
                 if result.imageCheck.hasCaveats { caveatsSection }
                 opinionSection
                 if !result.strengths.isEmpty { strengthsSection }
@@ -209,7 +210,7 @@ struct ResultsView: View {
 
     private var scoresSection: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-            SectionHeader(result.appearance == nil ? "Presentation scores" : "Photo & grooming", index: number(.scores), trailing: "0–100")
+            SectionHeader("Presentation scores", index: number(.scores), trailing: "0–100")
             ScoreChart(scores: result.scores)
                 .frame(height: 150)
             VStack(spacing: Theme.Spacing.l) {
@@ -217,9 +218,7 @@ struct ResultsView: View {
                     ScoreBar(label: item.label, score: item.score, detail: item.rationale, delay: Double(offset) * 0.08)
                 }
             }
-            Text(result.appearance == nil
-                ? "Scores measure the photo and visible grooming only. They are AI estimates, not measurements of your face or attractiveness."
-                : "These describe the photo and your grooming. They don't change your looks score.")
+            Text("Scores measure the photo and visible grooming only. They are AI estimates, not measurements of your face or attractiveness.")
                 .font(Theme.Typography.footnote)
                 .foregroundStyle(Theme.Palette.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)

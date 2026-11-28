@@ -74,6 +74,7 @@ describe("prompt template", () => {
 
 describe("output schemas", () => {
   const teenSource = () => ({ ...sampleOutput(), appearance: null, observations: [] });
+  const teenSourceWithScores = teenSource;
 
   it("does not let the under-18 schema express facial-structure observations", () => {
     const symmetry = [{ area: "symmetry", observation: "x", suggestion: "y" }];
@@ -102,7 +103,8 @@ describe("output schemas", () => {
     const format = betaZodOutputFormat(AdultAnalysisSchema);
     const parsed = format.parse(JSON.stringify(sampleModelOutput()));
     const output = toAnalysisOutput(parsed, true);
-    expect(output.scores).toEqual(sampleOutput().scores);
+    // Adults get no photo-quality scores: everything scored is about looks (grooming included).
+    expect(output.scores).toEqual({});
     expect(output.appearance).toEqual(sampleOutput().appearance);
     expect(output.strengths).toEqual(sampleOutput().strengths);
     expect(output.improvements.map(({ category: _category, ...rest }) => rest)).toEqual(
@@ -113,24 +115,30 @@ describe("output schemas", () => {
     expect(output.photography).toEqual(sampleOutput().photography);
   });
 
+  it("does not let the adult schema express photo-quality scores", () => {
+    const raw = sampleModelOutput();
+    const withLighting = { ...raw, scores: [...raw.scores, { key: "lighting", score: 50, rationale: "x" }] };
+    expect(AdultAnalysisSchema.safeParse(withLighting).success).toBe(false);
+  });
+
   it("keeps the first entry when Claude repeats a score key", () => {
     const raw = sampleModelOutput();
-    raw.scores.push({ key: "lighting", score: 5, rationale: "duplicate" });
-    expect(toAnalysisOutput(raw, true).scores.lighting.score).toBe(54);
+    raw.scores.push({ key: "looks", score: 5, rationale: "duplicate" });
+    expect(toAnalysisOutput(raw, true).appearance?.overall.score).toBe(64);
   });
 
-  it("rejects an answer that is missing a photo score", () => {
-    const raw = sampleModelOutput();
+  it("rejects an under-18 answer that is missing a photo score", () => {
+    const raw = sampleModelOutput(teenSourceWithScores());
     raw.scores = raw.scores.filter((entry) => entry.key !== "lighting");
-    expect(() => toAnalysisOutput(raw, true)).toThrow(MissingScoreError);
+    expect(() => toAnalysisOutput(raw, false)).toThrow(MissingScoreError);
   });
 
-  it("drops the looks score instead of failing when a looks entry is missing", () => {
+  it("drops the looks score instead of failing when a looks entry is missing, keeping grooming", () => {
     const raw = sampleModelOutput();
     raw.scores = raw.scores.filter((entry) => entry.key !== "skin");
     const output = toAnalysisOutput(raw, true);
     expect(output.appearance).toBeNull();
-    expect(output.scores).toEqual(sampleOutput().scores);
+    expect(output.scores).toEqual({ grooming: sampleOutput().appearance!.dimensions.grooming });
   });
 
   it("does not demand looks scores for an apparent minor or an unusable photo", () => {
@@ -142,8 +150,9 @@ describe("output schemas", () => {
     unusable.image_check = { ...unusable.image_check, verdict: "not_analyzable" };
     unusable.scores = [];
     const output = toAnalysisOutput(unusable, true);
-    expect(output.scores.lighting.score).toBe(0);
+    expect(output.scores).toEqual({});
     expect(output.appearance?.overall.score).toBe(0);
+    expect(toAnalysisOutput(unusable, false).scores.lighting?.score).toBe(0);
   });
 
   it("never produces a looks score from the under-18 schema", () => {
@@ -165,24 +174,40 @@ describe("content policy", () => {
     expect(result.blockingViolations).toEqual([]);
   });
 
-  it("blocks comparisons with other people for everyone, and looks ratings for minors", () => {
+  it("removes comparisons with other people for everyone, and looks ratings for minors", () => {
     const compared = enforceOutputPolicy(sampleOutput({ headline: "You're more attractive than most people." }), {
       isMinor: false,
       depth: "standard",
     });
-    expect(compared.blockingViolations).toContain("comparisons with other people");
+    expect(compared.blockingViolations).toEqual([]);
+    expect(compared.output.headline).toBe("Your hair and brows look deliberate.");
+    expect(compared.itemsRemoved).toBeGreaterThan(0);
 
     const adultRating = enforceOutputPolicy(sampleOutput({ headline: "Honestly, a solid 7/10 face." }), {
       isMinor: false,
       depth: "standard",
     });
-    expect(adultRating.blockingViolations).toEqual([]);
+    expect(adultRating.output.headline).toBe("Honestly, a solid 7/10 face.");
 
-    const minorRating = enforceOutputPolicy(sampleOutput({ headline: "Honestly, a solid 7/10 face." }), {
-      isMinor: true,
+    const minorRating = enforceOutputPolicy(
+      sampleOutput({ overview: "Honestly, a solid 7/10 face. The light from above leaves your eyes in shadow." }),
+      { isMinor: true, depth: "standard" },
+    );
+    expect(minorRating.blockingViolations).toEqual([]);
+    expect(minorRating.output.overview).toBe("The light from above leaves your eyes in shadow.");
+  });
+
+  it("blocks only when a violation would leave the summary empty", () => {
+    const result = enforceOutputPolicy(sampleOutput({ overview: "You look hideous in this one." }), {
+      isMinor: false,
       depth: "standard",
     });
-    expect(minorRating.blockingViolations).toContain("attractiveness ratings for a minor");
+    expect(result.blockingViolations).toContain("insulting or humiliating language");
+  });
+
+  it("does not treat a mention that there is no looks score as a rating for a minor", () => {
+    expect(scanText("RAWFACE doesn't give a looks score for teens, so this focuses on grooming.", true)).toEqual([]);
+    expect(scanText("Your looks score is 62.", true)).toContain("attractiveness ratings for a minor");
   });
 
   it("keeps the adult looks score and never lets potential fall below it", () => {
@@ -205,12 +230,12 @@ describe("content policy", () => {
     expect(apparentMinor.output.appearance).toBeNull();
   });
 
-  it("blocks insulting looks rationales", () => {
+  it("removes insulting sentences from looks rationales", () => {
     const output = sampleOutput();
-    output.appearance!.overall.rationale = "Honestly an ugly face.";
-    expect(enforceOutputPolicy(output, { isMinor: false, depth: "standard" }).blockingViolations).toContain(
-      "insulting or humiliating language",
-    );
+    output.appearance!.overall.rationale = "Honestly an ugly face. The jawline is soft.";
+    const result = enforceOutputPolicy(output, { isMinor: false, depth: "standard" });
+    expect(result.blockingViolations).toEqual([]);
+    expect(result.output.appearance?.overall.rationale).toBe("The jawline is soft.");
   });
 
   it("applies stricter rules and strips structural observations for minors", () => {
@@ -260,16 +285,17 @@ describe("content policy", () => {
   it("enforces depth limits and clamps scores", () => {
     const many = Array.from({ length: 10 }, (_, i) => ({ title: `S${i}`, detail: "d" }));
     const output = sampleOutput({ strengths: many });
-    output.scores.lighting.score = 140;
-    output.scores.grooming.score = -5;
-    const result = enforceOutputPolicy(output, { isMinor: false, depth: "standard" });
+    output.scores.lighting!.score = 140;
+    output.scores.grooming!.score = -5;
+    const result = enforceOutputPolicy(output, { isMinor: true, depth: "standard" });
     expect(result.output.strengths).toHaveLength(DEPTH_LIMITS.standard.strengths);
-    expect(result.output.scores.lighting.score).toBe(100);
-    expect(result.output.scores.grooming.score).toBe(0);
+    expect(result.output.scores.lighting?.score).toBe(100);
+    expect(result.output.scores.grooming?.score).toBe(0);
   });
 
-  it("computes the presentation index as the mean of the four scores", () => {
-    expect(presentationIndex(sampleOutput())).toBe(Math.round((54 + 81 + 72 + 77) / 4));
+  it("uses the mean of the four scores under 18 and the looks score for adults", () => {
+    expect(presentationIndex(sampleOutput({ appearance: null }))).toBe(Math.round((54 + 81 + 72 + 77) / 4));
+    expect(presentationIndex(sampleOutput())).toBe(64);
   });
 
   it("rejects photos without exactly one clearly visible person", () => {

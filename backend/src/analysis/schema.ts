@@ -55,7 +55,8 @@ export const ACTION_TIMEFRAMES = ["today", "this_week", "this_month"] as const;
 export const PRIORITIES = ["high", "medium", "low"] as const;
 export const SCORE_KEYS = ["lighting", "image_clarity", "composition", "grooming"] as const;
 export type ScoreKey = (typeof SCORE_KEYS)[number];
-export const APPEARANCE_KEYS = ["facial_harmony", "symmetry", "skin", "facial_definition", "eye_area"] as const;
+/** Adult looks breakdown. Grooming is part of it: adults get no photo-quality scores. */
+export const APPEARANCE_KEYS = ["facial_harmony", "symmetry", "skin", "facial_definition", "eye_area", "grooming"] as const;
 export type AppearanceKey = (typeof APPEARANCE_KEYS)[number];
 
 const ImageIssue = z.object({
@@ -72,7 +73,7 @@ const ImageCheck = z.object({
   retake_guidance: z.string(),
 });
 
-/** Keys of the looks entries in `scores` (adults only). */
+/** Keys of the entries in `scores` for adults: looks only, no photo-quality scores. */
 export const LOOKS_SCORE_KEYS = ["looks", "potential", ...APPEARANCE_KEYS] as const;
 export const FINDING_KINDS = ["strength", "improvement"] as const;
 export const TIP_KINDS = ["grooming", "skincare", "photography"] as const;
@@ -87,7 +88,6 @@ export const TIP_KINDS = ["grooming", "skincare", "photography"] as const;
 function buildModelSchema<Areas extends readonly [string, ...string[]], Keys extends readonly [string, ...string[]]>(
   areas: Areas,
   scoreKeys: Keys,
-  withLooks: boolean,
 ) {
   return z.object({
     image_check: ImageCheck,
@@ -96,7 +96,6 @@ function buildModelSchema<Areas extends readonly [string, ...string[]], Keys ext
     overview: z.string(),
     overall_assessment: z.string(),
     scores: z.array(z.object({ key: z.enum(scoreKeys), score: z.number().int(), rationale: z.string() })),
-    ...(withLooks ? { looks_confidence: z.enum(["high", "medium", "low"]) } : {}),
     observations: z.array(z.object({ area: z.enum(areas), observation: z.string(), suggestion: z.string() })),
     findings: z.array(
       z.object({ kind: z.enum(FINDING_KINDS), title: z.string(), detail: z.string(), priority: z.enum(PRIORITIES) }),
@@ -112,9 +111,16 @@ function buildModelSchema<Areas extends readonly [string, ...string[]], Keys ext
   });
 }
 
-export const AdultAnalysisSchema = buildModelSchema(ADULT_OBSERVATION_AREAS, [...SCORE_KEYS, ...LOOKS_SCORE_KEYS] as const, true);
-export const MinorAnalysisSchema = buildModelSchema(MINOR_OBSERVATION_AREAS, SCORE_KEYS, false);
-export type ModelOutput = z.infer<typeof AdultAnalysisSchema> | z.infer<typeof MinorAnalysisSchema>;
+export const AdultAnalysisSchema = buildModelSchema(ADULT_OBSERVATION_AREAS, LOOKS_SCORE_KEYS).extend({
+  looks_confidence: z.enum(["high", "medium", "low"]),
+});
+/** Under-18: photo and grooming scores only, never a looks score. */
+export const MinorAnalysisSchema = buildModelSchema(MINOR_OBSERVATION_AREAS, SCORE_KEYS);
+/** Either schema's parsed output (the minor one is a structural subset of this). */
+export type ModelOutput = Omit<z.infer<typeof AdultAnalysisSchema>, "scores" | "looks_confidence"> & {
+  scores: { key: string; score: number; rationale: string }[];
+  looks_confidence?: "high" | "medium" | "low";
+};
 
 // ---------------------------------------------------------------------------------------------
 // Internal shape used by the policy and the API presenter.
@@ -145,7 +151,8 @@ export interface AnalysisOutput {
   headline: string;
   overview: string;
   overall_assessment: string;
-  scores: Record<ScoreKey, ScoreValue>;
+  /** Photo and grooming scores: all four for under-18 analyses; for adults only a grooming fallback when there is no looks score. */
+  scores: Partial<Record<ScoreKey, ScoreValue>>;
   /** Adults only; absent or null for under-18 analyses. */
   appearance?: AppearanceOutput | null;
   observations: { area: (typeof ADULT_OBSERVATION_AREAS)[number]; observation: string; suggestion: string }[];
@@ -164,8 +171,9 @@ export interface AnalysisOutput {
 export class MissingScoreError extends Error {}
 
 /**
- * Converts Claude's compact answer into the internal shape. The four photo scores must be present
- * (first entry wins); for a photo that can't be analysed, missing scores default to 0.
+ * Converts Claude's compact answer into the internal shape. Under 18, the four photo and grooming
+ * scores must be present (first entry wins); for a photo that can't be analysed, missing scores
+ * default to 0. Adults get the looks breakdown, or grooming alone if there is no looks score.
  */
 export function toAnalysisOutput(raw: ModelOutput, withLooks: boolean): AnalysisOutput {
   const byKey = new Map<string, ScoreValue>();
@@ -179,9 +187,7 @@ export function toAnalysisOutput(raw: ModelOutput, withLooks: boolean): Analysis
     if (unusable) return { score: 0, rationale: "" };
     throw new MissingScoreError(`Claude's answer is missing the "${key}" score.`);
   };
-  const scores = Object.fromEntries(SCORE_KEYS.map((key) => [key, need(key)])) as Record<ScoreKey, ScoreValue>;
-  const looksConfidence: AppearanceOutput["confidence"] | undefined =
-    "looks_confidence" in raw ? (raw.looks_confidence as AppearanceOutput["confidence"]) : undefined;
+  const looksConfidence = raw.looks_confidence;
   // An apparent minor gets no looks score; the policy drops it too, so don't demand the entries.
   // If Claude leaves out any looks entry, show the result without a looks score rather than
   // failing the whole analysis.
@@ -195,6 +201,12 @@ export function toAnalysisOutput(raw: ModelOutput, withLooks: boolean): Analysis
           dimensions: Object.fromEntries(APPEARANCE_KEYS.map((key) => [key, need(key)])) as Record<AppearanceKey, ScoreValue>,
         }
       : null;
+  const grooming = byKey.get("grooming");
+  const scores: Partial<Record<ScoreKey, ScoreValue>> = !withLooks
+    ? (Object.fromEntries(SCORE_KEYS.map((key) => [key, need(key)])) as Record<ScoreKey, ScoreValue>)
+    : !appearance && grooming
+      ? { grooming }
+      : {};
   const tipsOf = (kind: (typeof TIP_KINDS)[number]) => raw.tips.filter((tip) => tip.kind === kind);
   return {
     image_check: raw.image_check,

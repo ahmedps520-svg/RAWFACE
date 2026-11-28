@@ -1,17 +1,17 @@
 {
   "id": "8d0f6c1e-6a52-4f87-9a0e-2b1f3f6f9a11",
   "createdAt": "2026-11-27T10:15:30.123Z",
-  "promptVersion": "2026-11-28.1",
+  "promptVersion": "2026-11-28.3",
   "model": "claude-opus-5-5",
   "ageGroup": "adult",
   "ageGroupLabel": "Adult analysis",
   "depth": "standard",
-  "presentationIndex": 71,
+  "presentationIndex": 64,
   "mainScore": {
     "kind": "looks",
     "label": "Looks score",
     "score": 64,
-    "caption": "AI opinion of your facial attractiveness. Photo quality is scored separately."
+    "caption": "AI opinion of your facial attractiveness."
   },
   "appearance": {
     "overall": {
@@ -58,39 +58,17 @@
         "description": "Eyes, brows and the area around them.",
         "score": 68,
         "rationale": "Clear eyes and tidy brows."
+      },
+      {
+        "key": "grooming",
+        "label": "Grooming",
+        "description": "Upkeep of hair, facial hair, brows and visible skin.",
+        "score": 77,
+        "rationale": "Clean edges on the haircut; brows are tidy."
       }
     ]
   },
-  "scores": [
-    {
-      "key": "lighting",
-      "label": "Lighting",
-      "description": "How evenly and flatteringly the face is lit.",
-      "score": 54,
-      "rationale": "Overhead light casts shadows under the brow line."
-    },
-    {
-      "key": "image_clarity",
-      "label": "Image clarity",
-      "description": "Focus, sharpness, resolution and noise.",
-      "score": 81,
-      "rationale": "Eyes are in focus with mild noise in the background."
-    },
-    {
-      "key": "composition",
-      "label": "Composition",
-      "description": "Framing, camera angle, lens distance and background.",
-      "score": 72,
-      "rationale": "Slightly low camera angle and a busy background."
-    },
-    {
-      "key": "grooming",
-      "label": "Grooming presentation",
-      "description": "Visible upkeep of hair, facial hair, eyebrows and skin presentation.",
-      "score": 77,
-      "rationale": "Clean edges on the haircut; brows are tidy."
-    }
-  ],
+  "scores": [],
   "headline": "Strong grooming let down by flat overhead light.",
   "overview": "Your hair and brows look deliberate. The light from above leaves your eyes in shadow.",
   "overallAssessment": "In my opinion the fastest win is the lighting: face a window and the photo improves immediately.",
@@ -166,5 +144,5 @@
     "minorSafeguardsApplied": false,
     "itemsRemoved": 0
   },
-  "disclaimer": "Your looks score is an AI's subjective opinion of one photo, not an objective measurement and not a judgement of your worth. Photo quality is scored separately and does not change it."
+  "disclaimer": "Your looks score is an AI's subjective opinion of one photo, not an objective measurement and not a judgement of your worth."
 }

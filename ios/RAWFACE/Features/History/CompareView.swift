@@ -1,39 +1,51 @@
 import Charts
 import SwiftUI
 
-/// Compares presentation metrics across sessions (RAWFACE PRO).
+/// Compares scores across sessions (RAWFACE PRO). Metrics come from what the saved analyses
+/// contain: the looks score and its breakdown for adults, photo and grooming scores for teens and
+/// for analyses saved before the looks score.
 /// Changes describe differences between photos and presentation, never changes to the face itself.
 struct CompareView: View {
     @Environment(HistoryStore.self) private var history
-    @State private var metric: Metric = .index
+    @State private var metricKey = Metric.mainKey
     @State private var firstID: String?
     @State private var secondID: String?
 
-    enum Metric: String, CaseIterable, Identifiable {
-        case index, lighting, imageClarity, composition, grooming
+    struct Metric: Hashable, Identifiable {
+        static let mainKey = "score"
+        static let potentialKey = "potential"
 
-        var id: String { rawValue }
-
-        var title: String {
-            switch self {
-            case .index: "Score"
-            case .lighting: "Lighting"
-            case .imageClarity: "Clarity"
-            case .composition: "Composition"
-            case .grooming: "Grooming"
-            }
-        }
+        let key: String
+        let title: String
+        var id: String { key }
 
         func value(in result: AnalysisResult) -> Int? {
-            switch self {
-            case .index: result.displayScore
-            case .lighting: result.score(for: .lighting)?.score
-            case .imageClarity: result.score(for: .imageClarity)?.score
-            case .composition: result.score(for: .composition)?.score
-            case .grooming: result.score(for: .grooming)?.score
+            switch key {
+            case Self.mainKey: return result.displayScore
+            case Self.potentialKey: return result.appearance?.potential.score
+            default:
+                if let dimension = result.appearance?.dimensions.first(where: { $0.key == key }) { return dimension.score }
+                return result.scores.first { $0.key.rawValue == key }?.score
             }
         }
     }
+
+    /// Every metric present in at least one saved session, in a stable order.
+    private var metrics: [Metric] {
+        var list = [Metric(key: Metric.mainKey, title: "Score")]
+        var seen: Set<String> = [Metric.mainKey]
+        func add(_ key: String, _ title: String) {
+            if seen.insert(key).inserted { list.append(Metric(key: key, title: title)) }
+        }
+        for record in records {
+            if record.result.appearance != nil { add(Metric.potentialKey, "Potential") }
+            for dimension in record.result.appearance?.dimensions ?? [] { add(dimension.key, dimension.label) }
+            for score in record.result.scores { add(score.key.rawValue, score.key.shortLabel) }
+        }
+        return list
+    }
+
+    private var metric: Metric { metrics.first { $0.key == metricKey } ?? metrics[0] }
 
     private var records: [AnalysisRecord] { history.chronological }
     private var first: AnalysisRecord? { firstID.flatMap(history.record(id:)) ?? records.dropLast().last }
@@ -58,7 +70,7 @@ struct CompareView: View {
 
                 Panel {
                     MicroLabel("How to read this")
-                    Text("Scores are AI opinions of one photo at a time. Changes between sessions mostly reflect differences in lighting, framing, angle, grooming and styling, not a change in your facial structure.")
+                    Text("Scores are AI opinions of one photo at a time. Angle, expression, grooming and styling all change how a face reads, so differences between sessions are not a change in your facial structure.")
                         .font(Theme.Typography.footnote)
                         .foregroundStyle(Theme.Palette.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -76,10 +88,11 @@ struct CompareView: View {
     private var trendSection: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.m) {
             SectionHeader("Trend", index: "01")
-            Picker("Metric", selection: $metric) {
-                ForEach(Metric.allCases) { Text($0.title).tag($0) }
+            Picker("Metric", selection: $metricKey) {
+                ForEach(metrics) { Text($0.title).tag($0.key) }
             }
-            .pickerStyle(.segmented)
+            .pickerStyle(.menu)
+            .tint(Theme.Palette.textPrimary)
 
             Chart {
                 ForEach(records) { record in
@@ -106,7 +119,7 @@ struct CompareView: View {
                 }
             }
             .frame(height: 200)
-            .animation(.easeInOut, value: metric)
+            .animation(.easeInOut, value: metricKey)
         }
     }
 
@@ -119,25 +132,27 @@ struct CompareView: View {
             }
             if let first, let second {
                 VStack(spacing: 0) {
-                    ForEach(Metric.allCases) { metric in
-                        let from = metric.value(in: first.result) ?? 0
-                        let to = metric.value(in: second.result) ?? 0
+                    ForEach(metrics) { metric in
+                        let from = metric.value(in: first.result)
+                        let to = metric.value(in: second.result)
                         HStack {
                             Text(metric.title).font(Theme.Typography.callout)
                             Spacer()
-                            Text("\(from)")
+                            Text(from.map(String.init) ?? "–")
                                 .font(Theme.Typography.score(20))
                                 .foregroundStyle(Theme.Palette.textSecondary)
                                 .frame(width: 44, alignment: .trailing)
                             Image(systemName: "arrow.right")
                                 .font(.system(size: 10, weight: .bold))
                                 .foregroundStyle(Theme.Palette.textTertiary)
-                            Text("\(to)")
+                            Text(to.map(String.init) ?? "–")
                                 .font(Theme.Typography.score(20))
-                                .foregroundStyle(Theme.scoreColor(to))
+                                .foregroundStyle(to.map(Theme.scoreColor) ?? Theme.Palette.textTertiary)
                                 .frame(width: 44, alignment: .trailing)
-                            DeltaLabel(delta: to - from)
-                                .frame(width: 52, alignment: .trailing)
+                            Group {
+                                if let from, let to { DeltaLabel(delta: to - from) } else { Text(" ") }
+                            }
+                            .frame(width: 52, alignment: .trailing)
                         }
                         .padding(.vertical, Theme.Spacing.s + 2)
                         Hairline()

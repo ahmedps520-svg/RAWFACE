@@ -12,11 +12,11 @@ struct AnalyzingView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let stages = [
-        "Checking image quality",
-        "Reading lighting and exposure",
-        "Assessing composition and angle",
+        "Checking the photo",
+        "Reading facial harmony and symmetry",
+        "Assessing skin and definition",
         "Reviewing grooming and hair",
-        "Evaluating expression",
+        "Estimating your potential",
         "Writing your improvement plan",
     ]
 

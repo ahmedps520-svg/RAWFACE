@@ -1,11 +1,11 @@
-import { MINOR_OBSERVATION_AREAS, type AnalysisOutput, type AppearanceOutput } from "./schema.js";
+import { APPEARANCE_KEYS, MINOR_OBSERVATION_AREAS, type AnalysisOutput, type AppearanceOutput } from "./schema.js";
 import { DEPTH_LIMITS, type AnalysisDepth } from "./prompt.js";
 
 /**
  * Server-side content policy applied to every model output before it reaches the user.
  * It is deliberately independent of the prompt: even if the model ignores an instruction,
- * disallowed content is removed (list items) or the analysis is regenerated / blocked
- * (headline, summary and other required text).
+ * disallowed content is removed: whole list items, or single sentences in running text. Only when
+ * that would leave the headline or a summary empty is the analysis regenerated or blocked.
  */
 
 interface Rule {
@@ -48,7 +48,8 @@ const MINORS_ONLY: Rule[] = [
   {
     category: "attractiveness ratings for a minor",
     pattern:
-      /(\b\d+(\.\d+)?\s*(\/|out of)\s*10\b|\battractiveness (score|rating|rank\w*)\b|\blooks? (score|rating)\b|\brate (your|their) looks\b|\bunattractive\b)/i,
+      // Actual ratings only ("7/10", "looks score of 62"), not a mention that no score is given.
+      /(\b\d+(\.\d+)?\s*(\/|out of)\s*10\b|\b(attractiveness|looks?) (score|rating|rank)s?\s*(of|is|at|:|=)?\s*\d|\bunattractive\b)/i,
   },
   {
     category: "judgments of facial structure",
@@ -73,7 +74,7 @@ export interface PolicyContext {
 
 export interface PolicyResult {
   output: AnalysisOutput;
-  /** Number of list items removed for violating the policy. */
+  /** Number of list items and sentences removed for violating the policy. */
   itemsRemoved: number;
   /** Violations in required fields; non-empty means the analysis must be regenerated or blocked. */
   blockingViolations: string[];
@@ -98,7 +99,24 @@ export function enforceOutputPolicy(raw: AnalysisOutput, context: PolicyContext)
   let itemsRemoved = 0;
 
   const check = (text: string) => scanText(text, minorSafeguardsApplied);
-  const requireClean = (text: string) => check(text).forEach((category) => blocking.add(category));
+
+  /** Drops the sentences of running text that contain disallowed content. */
+  function redact(text: string): string {
+    const sentences = text.split(/(?<=[.!?])\s+/).filter((sentence) => sentence.trim().length > 0);
+    const kept = sentences.filter((sentence) => {
+      const clean = check(sentence).length === 0;
+      if (!clean) itemsRemoved += 1;
+      return clean;
+    });
+    return kept.join(" ");
+  }
+
+  /** Required text: redacted, and a violation that would leave it empty blocks the analysis. */
+  function redactRequired(text: string): string {
+    const redacted = redact(text);
+    if (redacted.trim().length === 0 && text.trim().length > 0) check(text).forEach((category) => blocking.add(category));
+    return redacted;
+  }
 
   /** Drops list items containing disallowed content, then applies the depth limit. */
   function filterList<T>(items: T[], textOf: (item: T) => string, limit: number): T[] {
@@ -110,12 +128,18 @@ export function enforceOutputPolicy(raw: AnalysisOutput, context: PolicyContext)
     return kept.slice(0, limit);
   }
 
-  requireClean(raw.headline);
-  requireClean(raw.overview);
-  requireClean(raw.overall_assessment);
-  requireClean(raw.hairstyle.current_assessment);
-  requireClean(raw.image_check.retake_guidance);
-  for (const score of Object.values(raw.scores)) requireClean(score.rationale);
+  const overview = redactRequired(raw.overview);
+  const overallAssessment = redactRequired(raw.overall_assessment);
+  // A headline is one sentence: if it has to go, lead with the first remaining summary sentence.
+  let headline = redact(raw.headline);
+  if (headline.trim().length === 0) {
+    headline = (overview || overallAssessment).split(/(?<=[.!?])\s+/)[0] ?? "";
+    if (headline.trim().length === 0) check(raw.headline).forEach((category) => blocking.add(category));
+  }
+  const clampedScore = (score: { score: number; rationale: string }) => ({
+    score: clampScore(score.score),
+    rationale: redact(score.rationale),
+  });
 
   // Looks score: adults only. Removed entirely when under-18 safeguards apply.
   let appearance: AppearanceOutput | null = raw.appearance ?? null;
@@ -124,23 +148,16 @@ export function enforceOutputPolicy(raw: AnalysisOutput, context: PolicyContext)
     itemsRemoved += 1;
   }
   if (appearance) {
-    requireClean(appearance.overall.rationale);
-    requireClean(appearance.potential.rationale);
-    for (const dimension of Object.values(appearance.dimensions)) requireClean(dimension.rationale);
-    const overall = clampScore(appearance.overall.score);
-    const clampDimension = (score: { score: number; rationale: string }) => ({ ...score, score: clampScore(score.score) });
+    const overall = clampedScore(appearance.overall);
+    const potential = clampedScore(appearance.potential);
     appearance = {
       confidence: appearance.confidence,
-      overall: { ...appearance.overall, score: overall },
+      overall,
       // Potential is what the face could reach with grooming and styling, so never below today's score.
-      potential: { ...appearance.potential, score: Math.max(overall, clampScore(appearance.potential.score)) },
-      dimensions: {
-        facial_harmony: clampDimension(appearance.dimensions.facial_harmony),
-        symmetry: clampDimension(appearance.dimensions.symmetry),
-        skin: clampDimension(appearance.dimensions.skin),
-        facial_definition: clampDimension(appearance.dimensions.facial_definition),
-        eye_area: clampDimension(appearance.dimensions.eye_area),
-      },
+      potential: { ...potential, score: Math.max(overall.score, potential.score) },
+      dimensions: Object.fromEntries(
+        APPEARANCE_KEYS.map((key) => [key, clampedScore(appearance!.dimensions[key])]),
+      ) as AppearanceOutput["dimensions"],
     };
   }
 
@@ -156,22 +173,23 @@ export function enforceOutputPolicy(raw: AnalysisOutput, context: PolicyContext)
   const output: AnalysisOutput = {
     ...raw,
     minor_safeguards_applied: minorSafeguardsApplied,
+    headline,
+    overview,
+    overall_assessment: overallAssessment,
     appearance,
     image_check: {
       ...raw.image_check,
       issues: raw.image_check.issues.filter((issue) => check(issue.description).length === 0),
+      retake_guidance: redact(raw.image_check.retake_guidance),
     },
-    scores: {
-      lighting: { ...raw.scores.lighting, score: clampScore(raw.scores.lighting.score) },
-      image_clarity: { ...raw.scores.image_clarity, score: clampScore(raw.scores.image_clarity.score) },
-      composition: { ...raw.scores.composition, score: clampScore(raw.scores.composition.score) },
-      grooming: { ...raw.scores.grooming, score: clampScore(raw.scores.grooming.score) },
-    },
+    scores: Object.fromEntries(
+      Object.entries(raw.scores).map(([key, score]) => [key, clampedScore(score)]),
+    ) as AnalysisOutput["scores"],
     observations: filterList(observations, (o) => `${o.observation} ${o.suggestion}`, limits.observations),
     strengths: filterList(raw.strengths, (s) => `${s.title} ${s.detail}`, limits.strengths),
     improvements: filterList(raw.improvements, (i) => `${i.title} ${i.detail}`, limits.improvements),
     hairstyle: {
-      current_assessment: raw.hairstyle.current_assessment,
+      current_assessment: redact(raw.hairstyle.current_assessment),
       suggestions: filterList(
         raw.hairstyle.suggestions,
         (h) => `${h.name} ${h.rationale} ${h.how_to_ask}`,
