@@ -8,7 +8,7 @@ import { runMigrations } from "../src/db/migrate.js";
 import { openDatabase, type Database } from "../src/db/database.js";
 import { APPLE_ISSUER, createAppleIdentityVerifier, type AppleAccountClient } from "../src/auth/apple.js";
 import type { AnalysisModel, AnalysisModelInput, AnalysisModelResult } from "../src/analysis/claude.js";
-import type { AnalysisOutput } from "../src/analysis/schema.js";
+import type { AnalysisOutput, ModelOutput } from "../src/analysis/schema.js";
 import type { TransactionVerifier, VerifiedNotification, VerifiedTransaction } from "../src/billing/appStore.js";
 
 /** TEST_DB=sqlite runs every test on an in-memory SQLite database (the ForgeBase deployment). */
@@ -123,6 +123,39 @@ export function sampleOutput(overrides: Partial<AnalysisOutput> = {}): AnalysisO
     action_plan: [{ timeframe: "today", action: "Retake the photo facing a window." }],
     ...overrides,
   };
+}
+
+/** The same analysis in the compact shape Claude returns (see `toAnalysisOutput`). */
+export function sampleModelOutput(source: AnalysisOutput = sampleOutput()): ModelOutput {
+  const { appearance } = source;
+  const looks = appearance
+    ? [
+        { key: "looks", ...appearance.overall },
+        { key: "potential", ...appearance.potential },
+        ...Object.entries(appearance.dimensions).map(([key, value]) => ({ key, ...value })),
+      ]
+    : [];
+  return {
+    image_check: source.image_check,
+    minor_safeguards_applied: source.minor_safeguards_applied,
+    headline: source.headline,
+    overview: source.overview,
+    overall_assessment: source.overall_assessment,
+    scores: [...Object.entries(source.scores).map(([key, value]) => ({ key, ...value })), ...looks],
+    ...(appearance ? { looks_confidence: appearance.confidence } : {}),
+    observations: source.observations,
+    findings: [
+      ...source.strengths.map((item) => ({ kind: "strength", priority: "medium", ...item })),
+      ...source.improvements.map(({ title, detail, priority }) => ({ kind: "improvement", title, detail, priority })),
+    ],
+    hairstyle: source.hairstyle,
+    tips: [
+      ...source.grooming.map((item) => ({ kind: "grooming", title: item.area, detail: item.recommendation })),
+      ...source.skincare.map((item) => ({ kind: "skincare", title: item.recommendation, detail: item.why })),
+      ...source.photography.map((item) => ({ kind: "photography", title: item.tip, detail: item.why })),
+    ],
+    action_plan: source.action_plan,
+  } as ModelOutput;
 }
 
 export class StubModel implements AnalysisModel {

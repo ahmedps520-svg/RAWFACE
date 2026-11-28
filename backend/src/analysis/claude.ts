@@ -3,7 +3,13 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import type { AgePolicy } from "./age.js";
 import type { SupportedMediaType } from "./image.js";
 import { buildSystemPrompt, buildUserPrompt, type AnalysisDepth } from "./prompt.js";
-import { AdultAnalysisSchema, MinorAnalysisSchema, type AnalysisOutput } from "./schema.js";
+import {
+  AdultAnalysisSchema,
+  MinorAnalysisSchema,
+  toAnalysisOutput,
+  type AnalysisOutput,
+  type ModelOutput,
+} from "./schema.js";
 import type { AnalysisUsage } from "../db/analysisRequests.js";
 
 export interface AnalysisModelInput {
@@ -152,7 +158,7 @@ export class ClaudeAnalysisModel implements AnalysisModel {
       .join("");
     let output: AnalysisOutput;
     try {
-      output = format.parse(text);
+      output = toAnalysisOutput(format.parse(text) as ModelOutput, !input.policy.isMinor);
     } catch (error) {
       throw new ModelOutputError(`Claude returned an invalid analysis: ${(error as Error).message}`, usage);
     }

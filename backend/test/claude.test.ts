@@ -4,7 +4,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { resolveAgePolicy } from "../src/analysis/age.js";
 import { ClaudeAnalysisModel, ModelOutputError, ModelRefusalError } from "../src/analysis/claude.js";
-import { sampleJpegBase64, sampleOutput } from "./helpers.js";
+import { sampleJpegBase64, sampleModelOutput, sampleOutput } from "./helpers.js";
 
 /**
  * Exercises the real Anthropic SDK against a local HTTP endpoint that records the request,
@@ -59,11 +59,11 @@ const model = (enableFallbacks = true) =>
 
 describe("ClaudeAnalysisModel", () => {
   it("sends a vision request with structured output, adaptive thinking, caching and fallbacks", async () => {
-    const teenOutput = sampleOutput();
+    const teenOutput = sampleOutput({ appearance: null });
     teenOutput.observations = teenOutput.observations.filter((item) => item.area !== "symmetry");
     nextResponse = messageResponse([
       { type: "thinking", thinking: "", signature: "sig" },
-      { type: "text", text: JSON.stringify(teenOutput) },
+      { type: "text", text: JSON.stringify(sampleModelOutput(teenOutput)) },
     ]);
     const result = await model().analyze({
       imageBase64: sampleJpegBase64(),
@@ -90,16 +90,19 @@ describe("ClaudeAnalysisModel", () => {
     // The teen schema sent to the API can express neither a looks score nor facial-structure observations.
     const schemaText = JSON.stringify(body.output_config.format.schema);
     expect(schemaText).not.toContain("symmetry");
-    expect(schemaText).not.toContain("appearance");
+    expect(schemaText).not.toContain("looks");
+    expect(schemaText).not.toContain("facial_harmony");
     expect(schemaText).toContain("additionalProperties");
 
     expect(result.output.headline).toBe(sampleOutput().headline);
+    expect(result.output.scores).toEqual(sampleOutput().scores);
+    expect(result.output.appearance).toBeNull();
     expect(result.usage).toEqual({ inputTokens: 1800, outputTokens: 1200, cacheReadInputTokens: 1400, cacheCreationInputTokens: 0 });
   });
 
   it("uses high effort for detailed analyses and can disable fallbacks", async () => {
-    nextResponse = messageResponse([{ type: "text", text: JSON.stringify(sampleOutput()) }]);
-    await model(false).analyze({
+    nextResponse = messageResponse([{ type: "text", text: JSON.stringify(sampleModelOutput()) }]);
+    const result = await model(false).analyze({
       imageBase64: sampleJpegBase64(),
       mediaType: "image/jpeg",
       policy: resolveAgePolicy(40, 13),
@@ -108,6 +111,8 @@ describe("ClaudeAnalysisModel", () => {
     const request = captured.at(-1)!;
     expect(request.body.output_config.effort).toBe("high");
     expect(request.body.fallbacks).toBeUndefined();
+    // Adults: the compact looks entries come back as the full appearance block.
+    expect(result.output.appearance).toEqual(sampleOutput().appearance);
     expect(JSON.stringify(request.body.output_config.format.schema)).toContain("symmetry");
     expect(JSON.stringify(request.body.output_config.format.schema)).toContain("facial_definition");
   });

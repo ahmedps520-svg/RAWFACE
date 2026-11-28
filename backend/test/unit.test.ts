@@ -5,10 +5,11 @@ import { validateImage } from "../src/analysis/image.js";
 import { enforceOutputPolicy, isImageRejected, scanText } from "../src/analysis/policy.js";
 import { presentationIndex } from "../src/analysis/present.js";
 import { buildSystemPrompt, buildUserPrompt, DEPTH_LIMITS } from "../src/analysis/prompt.js";
-import { AdultAnalysisSchema, MinorAnalysisSchema } from "../src/analysis/schema.js";
+import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { AdultAnalysisSchema, MinorAnalysisSchema, MissingScoreError, toAnalysisOutput } from "../src/analysis/schema.js";
 import { decryptSecret, encryptSecret } from "../src/lib/crypto.js";
 import { HttpError } from "../src/lib/errors.js";
-import { sampleOutput } from "./helpers.js";
+import { sampleModelOutput, sampleOutput } from "./helpers.js";
 
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url)).toString("base64");
 
@@ -66,16 +67,87 @@ describe("prompt template", () => {
 
   it("states the depth limits", () => {
     expect(buildSystemPrompt(resolveAgePolicy(30, 13), "detailed")).toContain(
-      `improvements ${DEPTH_LIMITS.detailed.improvements}`,
+      `improvement findings ${DEPTH_LIMITS.detailed.improvements}`,
     );
   });
 });
 
 describe("output schemas", () => {
+  const teenSource = () => ({ ...sampleOutput(), appearance: null, observations: [] });
+
   it("does not let the under-18 schema express facial-structure observations", () => {
-    const minorOutput = { ...sampleOutput(), observations: [{ area: "symmetry", observation: "x", suggestion: "y" }] };
-    expect(MinorAnalysisSchema.safeParse(minorOutput).success).toBe(false);
-    expect(AdultAnalysisSchema.safeParse(minorOutput).success).toBe(true);
+    const symmetry = [{ area: "symmetry", observation: "x", suggestion: "y" }];
+    expect(MinorAnalysisSchema.safeParse({ ...sampleModelOutput(teenSource()), observations: symmetry }).success).toBe(false);
+    expect(AdultAnalysisSchema.safeParse({ ...sampleModelOutput(), observations: symmetry }).success).toBe(true);
+  });
+
+  it("does not let the under-18 schema express a looks score", () => {
+    const withLooks = sampleModelOutput();
+    const teen = { ...withLooks, observations: [] } as Record<string, unknown>;
+    delete teen.looks_confidence;
+    expect(MinorAnalysisSchema.safeParse(teen).success).toBe(false);
+    const withoutLooks = sampleModelOutput(teenSource());
+    expect(MinorAnalysisSchema.safeParse(withoutLooks).success).toBe(true);
+  });
+
+  it("stays small enough for Anthropic to compile", () => {
+    // The API rejects schemas whose compiled grammar is too large ("The compiled grammar is too
+    // large"); the first looks-score schema (4.6k chars) was. The current one is verified against
+    // the real API. This is a tripwire: if it fails, re-verify the schema against the API.
+    expect(JSON.stringify(betaZodOutputFormat(AdultAnalysisSchema).schema).length).toBeLessThanOrEqual(3400);
+    expect(JSON.stringify(betaZodOutputFormat(MinorAnalysisSchema).schema).length).toBeLessThanOrEqual(3400);
+  });
+
+  it("turns Claude's compact answer back into the full analysis", () => {
+    const format = betaZodOutputFormat(AdultAnalysisSchema);
+    const parsed = format.parse(JSON.stringify(sampleModelOutput()));
+    const output = toAnalysisOutput(parsed, true);
+    expect(output.scores).toEqual(sampleOutput().scores);
+    expect(output.appearance).toEqual(sampleOutput().appearance);
+    expect(output.strengths).toEqual(sampleOutput().strengths);
+    expect(output.improvements.map(({ category: _category, ...rest }) => rest)).toEqual(
+      sampleOutput().improvements.map(({ category: _category, ...rest }) => rest),
+    );
+    expect(output.grooming).toEqual(sampleOutput().grooming);
+    expect(output.skincare).toEqual(sampleOutput().skincare);
+    expect(output.photography).toEqual(sampleOutput().photography);
+  });
+
+  it("keeps the first entry when Claude repeats a score key", () => {
+    const raw = sampleModelOutput();
+    raw.scores.push({ key: "lighting", score: 5, rationale: "duplicate" });
+    expect(toAnalysisOutput(raw, true).scores.lighting.score).toBe(54);
+  });
+
+  it("rejects an answer that is missing a photo score", () => {
+    const raw = sampleModelOutput();
+    raw.scores = raw.scores.filter((entry) => entry.key !== "lighting");
+    expect(() => toAnalysisOutput(raw, true)).toThrow(MissingScoreError);
+  });
+
+  it("drops the looks score instead of failing when a looks entry is missing", () => {
+    const raw = sampleModelOutput();
+    raw.scores = raw.scores.filter((entry) => entry.key !== "skin");
+    const output = toAnalysisOutput(raw, true);
+    expect(output.appearance).toBeNull();
+    expect(output.scores).toEqual(sampleOutput().scores);
+  });
+
+  it("does not demand looks scores for an apparent minor or an unusable photo", () => {
+    const apparentMinor = sampleModelOutput(teenSource());
+    apparentMinor.minor_safeguards_applied = true;
+    expect(toAnalysisOutput(apparentMinor, true).appearance).toBeNull();
+
+    const unusable = sampleModelOutput(teenSource());
+    unusable.image_check = { ...unusable.image_check, verdict: "not_analyzable" };
+    unusable.scores = [];
+    const output = toAnalysisOutput(unusable, true);
+    expect(output.scores.lighting.score).toBe(0);
+    expect(output.appearance?.overall.score).toBe(0);
+  });
+
+  it("never produces a looks score from the under-18 schema", () => {
+    expect(toAnalysisOutput(sampleModelOutput(teenSource()), false).appearance).toBeNull();
   });
 });
 

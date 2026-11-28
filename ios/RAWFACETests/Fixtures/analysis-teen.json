@@ -1,7 +1,7 @@
 {
   "id": "2c7e9b3a-1d44-4c1b-8f2e-7a9d0e5b4c22",
   "createdAt": "2026-11-27T10:15:30.123Z",
-  "promptVersion": "2026-11-27.2",
+  "promptVersion": "2026-11-28.1",
   "model": "claude-opus-5-5",
   "ageGroup": "teen",
   "ageGroupLabel": "Teen analysis",

@@ -5,9 +5,9 @@ import { z } from "zod";
  * prompt; the server maps them to the camelCase API contract in `present.ts`.
  *
  * Structured outputs do not support numeric bounds, so scores are clamped server-side.
- * Two variants exist. Only the adult schema has `appearance` (the looks score). The under-18
- * schema can express neither a looks score nor observations about facial structure, so those
- * restrictions do not depend on the model following instructions.
+ * Two variants exist. Only the adult schema has looks keys in `scores`. The under-18 schema can
+ * express neither a looks score nor observations about facial structure, so those restrictions
+ * do not depend on the model following instructions.
  */
 
 export const IMAGE_ISSUE_TYPES = [
@@ -72,79 +72,147 @@ const ImageCheck = z.object({
   retake_guidance: z.string(),
 });
 
-const Score = z.object({
-  score: z.number().int(),
-  rationale: z.string(),
-});
+/** Keys of the looks entries in `scores` (adults only). */
+export const LOOKS_SCORE_KEYS = ["looks", "potential", ...APPEARANCE_KEYS] as const;
+export const FINDING_KINDS = ["strength", "improvement"] as const;
+export const TIP_KINDS = ["grooming", "skincare", "photography"] as const;
 
-const Strength = z.object({ title: z.string(), detail: z.string() });
-
-const Improvement = z.object({
-  title: z.string(),
-  detail: z.string(),
-  priority: z.enum(PRIORITIES),
-  category: z.enum(IMPROVEMENT_CATEGORIES),
-});
-
-const HairstyleSuggestion = z.object({
-  name: z.string(),
-  rationale: z.string(),
-  how_to_ask: z.string(),
-  maintenance: z.enum(["low", "medium", "high"]),
-});
-
-const Appearance = z.object({
-  overall: Score,
-  potential: Score,
-  confidence: z.enum(["high", "medium", "low"]),
-  dimensions: z.object({
-    facial_harmony: Score,
-    symmetry: Score,
-    skin: Score,
-    facial_definition: Score,
-    eye_area: Score,
-  }),
-});
-
-function buildSchema<Areas extends readonly [string, ...string[]]>(areas: Areas) {
+/**
+ * What Claude returns. Deliberately compact: Anthropic compiles the schema into a grammar with a
+ * size limit, and the first looks-score schema (named objects per score, separate lists per tip
+ * type) was rejected with "The compiled grammar is too large". All scores therefore share one
+ * keyed list, and findings and tips are single lists with a `kind`. `toAnalysisOutput` turns this
+ * into the richer internal shape. Verify any schema change against the real API before shipping.
+ */
+function buildModelSchema<Areas extends readonly [string, ...string[]], Keys extends readonly [string, ...string[]]>(
+  areas: Areas,
+  scoreKeys: Keys,
+  withLooks: boolean,
+) {
   return z.object({
     image_check: ImageCheck,
     minor_safeguards_applied: z.boolean(),
     headline: z.string(),
     overview: z.string(),
     overall_assessment: z.string(),
-    scores: z.object({
-      lighting: Score,
-      image_clarity: Score,
-      composition: Score,
-      grooming: Score,
-    }),
-    observations: z.array(
-      z.object({
-        area: z.enum(areas),
-        observation: z.string(),
-        suggestion: z.string(),
-      }),
+    scores: z.array(z.object({ key: z.enum(scoreKeys), score: z.number().int(), rationale: z.string() })),
+    ...(withLooks ? { looks_confidence: z.enum(["high", "medium", "low"]) } : {}),
+    observations: z.array(z.object({ area: z.enum(areas), observation: z.string(), suggestion: z.string() })),
+    findings: z.array(
+      z.object({ kind: z.enum(FINDING_KINDS), title: z.string(), detail: z.string(), priority: z.enum(PRIORITIES) }),
     ),
-    strengths: z.array(Strength),
-    improvements: z.array(Improvement),
     hairstyle: z.object({
       current_assessment: z.string(),
-      suggestions: z.array(HairstyleSuggestion),
+      suggestions: z.array(
+        z.object({ name: z.string(), rationale: z.string(), how_to_ask: z.string(), maintenance: z.enum(["low", "medium", "high"]) }),
+      ),
     }),
-    grooming: z.array(z.object({ area: z.string(), recommendation: z.string() })),
-    skincare: z.array(z.object({ recommendation: z.string(), why: z.string() })),
-    photography: z.array(z.object({ tip: z.string(), why: z.string() })),
+    tips: z.array(z.object({ kind: z.enum(TIP_KINDS), title: z.string(), detail: z.string() })),
     action_plan: z.array(z.object({ timeframe: z.enum(ACTION_TIMEFRAMES), action: z.string() })),
   });
 }
 
-export const AdultAnalysisSchema = buildSchema(ADULT_OBSERVATION_AREAS).extend({ appearance: Appearance });
-export const MinorAnalysisSchema = buildSchema(MINOR_OBSERVATION_AREAS);
+export const AdultAnalysisSchema = buildModelSchema(ADULT_OBSERVATION_AREAS, [...SCORE_KEYS, ...LOOKS_SCORE_KEYS] as const, true);
+export const MinorAnalysisSchema = buildModelSchema(MINOR_OBSERVATION_AREAS, SCORE_KEYS, false);
+export type ModelOutput = z.infer<typeof AdultAnalysisSchema> | z.infer<typeof MinorAnalysisSchema>;
 
-export type AppearanceOutput = z.infer<typeof Appearance>;
-/** Common shape of both variants: the minor variant has no appearance and a subset of areas. */
-export type AnalysisOutput = Omit<z.infer<typeof AdultAnalysisSchema>, "appearance"> & {
-  appearance?: AppearanceOutput | null;
-};
+// ---------------------------------------------------------------------------------------------
+// Internal shape used by the policy and the API presenter.
+
+export interface ScoreValue {
+  score: number;
+  rationale: string;
+}
+
+export interface AppearanceOutput {
+  overall: ScoreValue;
+  potential: ScoreValue;
+  confidence: "high" | "medium" | "low";
+  dimensions: Record<AppearanceKey, ScoreValue>;
+}
+
 export type ImageIssueType = (typeof IMAGE_ISSUE_TYPES)[number];
+
+export interface AnalysisOutput {
+  image_check: {
+    people_visible: number;
+    face_clearly_visible: boolean;
+    verdict: "analyzable" | "analyzable_with_caveats" | "not_analyzable";
+    issues: { type: ImageIssueType; severity: "minor" | "major" | "blocking"; description: string }[];
+    retake_guidance: string;
+  };
+  minor_safeguards_applied: boolean;
+  headline: string;
+  overview: string;
+  overall_assessment: string;
+  scores: Record<ScoreKey, ScoreValue>;
+  /** Adults only; absent or null for under-18 analyses. */
+  appearance?: AppearanceOutput | null;
+  observations: { area: (typeof ADULT_OBSERVATION_AREAS)[number]; observation: string; suggestion: string }[];
+  strengths: { title: string; detail: string }[];
+  improvements: { title: string; detail: string; priority: (typeof PRIORITIES)[number]; category: string }[];
+  hairstyle: {
+    current_assessment: string;
+    suggestions: { name: string; rationale: string; how_to_ask: string; maintenance: "low" | "medium" | "high" }[];
+  };
+  grooming: { area: string; recommendation: string }[];
+  skincare: { recommendation: string; why: string }[];
+  photography: { tip: string; why: string }[];
+  action_plan: { timeframe: (typeof ACTION_TIMEFRAMES)[number]; action: string }[];
+}
+
+export class MissingScoreError extends Error {}
+
+/**
+ * Converts Claude's compact answer into the internal shape. The four photo scores must be present
+ * (first entry wins); for a photo that can't be analysed, missing scores default to 0.
+ */
+export function toAnalysisOutput(raw: ModelOutput, withLooks: boolean): AnalysisOutput {
+  const byKey = new Map<string, ScoreValue>();
+  for (const entry of raw.scores) {
+    if (!byKey.has(entry.key)) byKey.set(entry.key, { score: entry.score, rationale: entry.rationale });
+  }
+  const unusable = raw.image_check.verdict === "not_analyzable";
+  const need = (key: string): ScoreValue => {
+    const value = byKey.get(key);
+    if (value) return value;
+    if (unusable) return { score: 0, rationale: "" };
+    throw new MissingScoreError(`Claude's answer is missing the "${key}" score.`);
+  };
+  const scores = Object.fromEntries(SCORE_KEYS.map((key) => [key, need(key)])) as Record<ScoreKey, ScoreValue>;
+  const looksConfidence: AppearanceOutput["confidence"] | undefined =
+    "looks_confidence" in raw ? (raw.looks_confidence as AppearanceOutput["confidence"]) : undefined;
+  // An apparent minor gets no looks score; the policy drops it too, so don't demand the entries.
+  // If Claude leaves out any looks entry, show the result without a looks score rather than
+  // failing the whole analysis.
+  const looksComplete = LOOKS_SCORE_KEYS.every((key) => byKey.has(key));
+  const appearance: AppearanceOutput | null =
+    withLooks && !raw.minor_safeguards_applied && (looksComplete || unusable)
+      ? {
+          overall: need("looks"),
+          potential: need("potential"),
+          confidence: looksConfidence ?? "low",
+          dimensions: Object.fromEntries(APPEARANCE_KEYS.map((key) => [key, need(key)])) as Record<AppearanceKey, ScoreValue>,
+        }
+      : null;
+  const tipsOf = (kind: (typeof TIP_KINDS)[number]) => raw.tips.filter((tip) => tip.kind === kind);
+  return {
+    image_check: raw.image_check,
+    minor_safeguards_applied: raw.minor_safeguards_applied,
+    headline: raw.headline,
+    overview: raw.overview,
+    overall_assessment: raw.overall_assessment,
+    scores,
+    appearance,
+    observations: raw.observations,
+    strengths: raw.findings.filter((f) => f.kind === "strength").map(({ title, detail }) => ({ title, detail })),
+    improvements: raw.findings
+      .filter((f) => f.kind === "improvement")
+      .map(({ title, detail, priority }) => ({ title, detail, priority, category: "general" })),
+    hairstyle: raw.hairstyle,
+    grooming: tipsOf("grooming").map((tip) => ({ area: tip.title, recommendation: tip.detail })),
+    skincare: tipsOf("skincare").map((tip) => ({ recommendation: tip.title, why: tip.detail })),
+    photography: tipsOf("photography").map((tip) => ({ tip: tip.title, why: tip.detail })),
+    action_plan: raw.action_plan,
+  };
+}
