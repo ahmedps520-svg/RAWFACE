@@ -308,11 +308,16 @@ struct PhotoFrame: View {
     let image: UIImage
 
     var body: some View {
-        Image(uiImage: image)
-            .resizable()
-            .scaledToFill()
+        // The frame is sized by the screen, not the photo: a fill-scaled image reports its own
+        // (wider) size, which would stretch the whole page past the screen edges.
+        Color.clear
             .frame(maxWidth: .infinity)
             .frame(height: 380)
+            .overlay {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+            }
             .clipped()
             .overlay(
                 CornerBrackets(length: 22)
